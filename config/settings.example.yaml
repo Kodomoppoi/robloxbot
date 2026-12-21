@@ -1,0 +1,52 @@
+# ==========================================================
+# Roblox Autonomous Bot — Configuração Padrão (EXEMPLO)
+# Custo extra estrito: $0,00 | Somente local + Google
+# ==========================================================
+
+app:
+  name: "Roblox Autonomous Bot"
+  language: "pt-BR"
+  persona_file: "config/personas/default.yaml"
+  log_dir: "logs"
+
+voice:
+  stt:
+    provider: "faster_whisper"
+    model_size: "small"
+    device: "auto" # cpu | cuda | auto
+    mode: "push_to_talk"
+  tts:
+    provider: "piper"
+    voice: "pt_BR-faber-medium"
+    device: "cpu"
+
+decision:
+  # System 1 — sempre em CPU para preservar VRAM para o Roblox Studio
+  provider: "rule" # rule | laya | gliner
+  fallback_provider: "rule"
+  device: "cpu"
+
+response:
+  # System 2 — Gemini Free Tier / créditos inclusos Google + fallback local
+  provider: "gemini" # gemini | ollama | local_stub
+  model: "gemini-3.1-flash-lite"
+  fallback_provider: "local_stub"
+  short_memory_turns: 8
+
+budget:
+  # Trava rígida: impede qualquer chamada paga acima do teto diário
+  daily_usd_cap: 0.00
+  daily_token_limit: 50000
+  allow_paid_providers: false
+  usage_log_file: "logs/usage.jsonl"
+
+cloud:
+  # Worker opcional Google Colab (OFF por padrão)
+  enabled: false
+  worker_url: ""
+  timeout_sec: 15
+
+bridge:
+  host: "127.0.0.1"
+  port: 8787
+  poll_interval_sec: 0.3
