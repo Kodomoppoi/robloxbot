@@ -595,7 +595,7 @@
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
       "currentPhase": 3,
-      "currentTag": "v0.3.0-response",
+      "currentTag": "v0.3.1-audio-fix",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -876,6 +876,14 @@
         "result": "Concluído",
         "summary": "Motor de resposta streaming (google-genai 3.12 Interactions API store=False, adaptador SSE Colab Llama 3.2 3B em cloud/colab_llama_server.ipynb, LocalStub, ShortTermMemory, SentenceBuffer -> Piper TTFA, BudgetGuard, CLI robloxbot-chat e nova aba Conversa Dinâmica na GUI). Zero LLM baixado localmente.",
         "metrics": "pytest: 36/36 (2.00s) | ruff: 0 | GUI_SMOKE_OK (3 abas) | Stub TTFT: 0.02 ms | Notebook Colab: 4 células válidas | E: 65.4 GB | Custo: $0,00"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 3.1",
+        "tag": "v0.3.1-audio-fix",
+        "result": "Concluído",
+        "summary": "Diagnóstico real do relato 'TTS não funciona': (1) gui_chat_ptt.wav veio mudo (peak=1, rms=0.5) porque a GUI forçava WO Mic em vez do padrão do Windows (Micstream); (2) não havia seletor de Saída (HDMI vs Realtek); (3) TTS bloqueava a thread do LLM inflando latency_ms para 5102 ms. Corrigido com barra global Mic/Saída, detector peak<50 e fila assíncrona TTS.",
+        "metrics": "pytest: 37/37 (1.92s) | ruff: 0 | E2E real: STT=418ms (cuda), LLM_pure=0.07ms, TTFA=[111ms, 65ms], TTS_ERRS=[]"
       }
     ],
     "decisionBenchmarkTemplate": [
