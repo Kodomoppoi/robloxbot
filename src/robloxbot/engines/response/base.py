@@ -8,6 +8,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
+from robloxbot.core.contracts import DecisionResult
+
 Role = Literal["user", "assistant"]
 
 _SENTENCE_END_RE = re.compile(r"([.!?…]+)(\s+|$)")
@@ -48,6 +50,10 @@ class ResponseResult:
     used_fallback: bool = False
     fallback_reason: str = ""
     sentences: list[str] = field(default_factory=list)
+    decision: DecisionResult | None = None
+    route: str = "llm"
+    cache_hit: bool = False
+    decision_ms: float = 0.0
 
 
 class LLMProvider(Protocol):

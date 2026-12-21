@@ -22,9 +22,12 @@ voice:
 
 decision:
   # System 1 — sempre em CPU para preservar VRAM para o Roblox Studio
-  provider: "rule" # rule | laya | gliner
+  provider: "rule" # rule | laya | gliner | gemini_decision
   fallback_provider: "rule"
   device: "cpu"
+  fast_path_enabled: true
+  cache_confidence_threshold: 0.75
+  max_cache_entries: 128
 
 response:
   # System 2 — Gemini Free Tier / créditos inclusos Google + fallback local

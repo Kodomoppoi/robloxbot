@@ -20,6 +20,10 @@ from robloxbot import __version__
 from robloxbot.core.config import load_settings, resolve_project_root
 from robloxbot.core.contracts import UsageRecord
 from robloxbot.core.diagnostics import collect_diagnostics
+from robloxbot.engines.decision.benchmark import (
+    run_decision_benchmark,
+    simulate_fast_path_savings,
+)
 from robloxbot.engines.response.base import ChatMessage
 from robloxbot.engines.response.gemini_provider import GeminiLLMProvider
 from robloxbot.engines.response.openai_compat_provider import OpenAICompatLLMProvider
@@ -256,9 +260,13 @@ def run_full_benchmark(
         "diagnostics": diag,
         "usage_history": summarize_usage_log(root / settings.budget.usage_log_file),
         "voice": None,
+        "decision": None,
+        "fast_path_comparison": None,
         "network_colab": None,
         "llm": {},
     }
+
+    report["decision"] = run_decision_benchmark(iterations=max(3, runs))
 
     if include_voice:
         report["voice"] = _bench_voice(root, runs=runs)
@@ -300,6 +308,23 @@ def run_full_benchmark(
                 "ok": False,
                 "error": "GEMINI_API_KEY ausente no .env.",
             }
+
+    colab_ok = (report["llm"].get("colab") or {}).get("ok")
+    if colab_ok:
+        llm_info = report["llm"]["colab"]
+        ttft_ref = float(llm_info["ttft_p50_ms"])
+        total_ref = float(llm_info["total_p50_ms"])
+    else:
+        ttft_ref = 308.85
+        total_ref = 789.64
+    stt_ref = float(report["voice"]["stt"]["warm_p50_ms"]) if report["voice"] else 0.0
+    tts_ref = float(report["voice"]["tts"]["p50_ms"]) if report["voice"] else 0.0
+    report["fast_path_comparison"] = simulate_fast_path_savings(
+        llm_ttft_ms=ttft_ref,
+        llm_total_ms=total_ref,
+        stt_ms=stt_ref,
+        tts_ttfa_ms=min(tts_ref, 46.8) if tts_ref > 0 else 0.0,
+    )
 
     return report
 
@@ -420,6 +445,39 @@ def render_html_report(
                 f"<td style='color:#9e4736;'>{esc(info.get('error', 'erro'))}</td></tr>"
             )
 
+    dec = report.get("decision")
+    fp = report.get("fast_path_comparison")
+    dec_html = ""
+    if dec:
+        fp_line = ""
+        if fp:
+            fp_line = (
+                f"<p style='margin:10px 0 0;color:#4a3525;font-size:0.88rem;'>"
+                f"<strong>Antes vs Depois (sessão {fp['turns']} turnos):</strong> "
+                f"chamadas LLM <code>{fp['llm_calls_before']} → {fp['llm_calls_after']}</code> "
+                f"(<b>-{fp['llm_bypass_pct']}%</b>), média total "
+                f"<code>{fp['before_mean_total_ms']:.0f} → "
+                f"{fp['after_mean_total_ms']:.0f} ms</code> "
+                f"(<b>{fp['speedup_x']}×</b>, -{fp['saved_pct']}%)."
+                f"</p>"
+            )
+        dec_html = (
+            "<div class='card'>"
+            "<h2>System 1 — DecisionEngine PT-BR (Fase 4)</h2>"
+            "<table><thead><tr>"
+            "<th>Motor</th><th>Dispositivo</th><th>Amostras</th>"
+            "<th>Intent Acc</th><th>Rota Acc</th><th>Armadilhas</th>"
+            "<th>Latência p50</th><th>p95</th><th>RAM delta</th>"
+            "</tr></thead><tbody>"
+            f"<tr><td><code>{esc(dec['engine'])}</code></td><td>{esc(dec['device'])}</td>"
+            f"<td>{dec['samples']}</td><td><b>{dec['intent_accuracy_pct']}%</b></td>"
+            f"<td><b>{dec['route_accuracy_pct']}%</b></td>"
+            f"<td>{dec['trap_route_accuracy_pct']}%</td>"
+            f"<td>{dec['p50_ms']:.4f} ms</td><td>{dec['p95_ms']:.4f} ms</td>"
+            f"<td>{dec['ram_delta_kb']:.1f} KB</td></tr>"
+            f"</tbody></table>{fp_line}</div>"
+        )
+
     raw_json = json.dumps(report, indent=2, ensure_ascii=False).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -495,6 +553,8 @@ def render_html_report(
     <h2>Decomposição Real da Latência (p50)</h2>
     {_latency_bar_svg(report)}
   </div>
+
+  {dec_html}
 
   <div class="card">
     <h2>Provedores LLM (Streaming Medido)</h2>
@@ -590,6 +650,20 @@ def main(argv: list[str] | None = None) -> int:
             f"VOZ | STT p50={v['stt']['warm_p50_ms']:.1f}ms ({v['stt']['device']}) "
             f"| TTS p50={v['tts']['p50_ms']:.1f}ms | sim={v['similarity_pct']}% "
             f"| VRAM delta={v['vram']['delta_mib']} MiB"
+        )
+    if report.get("decision"):
+        d = report["decision"]
+        print(
+            f"DECISAO | {d['engine']} ({d['device']}) | intent={d['intent_accuracy_pct']}% "
+            f"| rota={d['route_accuracy_pct']}% | armadilhas={d['trap_route_accuracy_pct']}% "
+            f"| p50={d['p50_ms']:.4f}ms"
+        )
+    if report.get("fast_path_comparison"):
+        fp = report["fast_path_comparison"]
+        print(
+            f"FAST-PATH | LLM {fp['llm_calls_before']}->{fp['llm_calls_after']} "
+            f"(-{fp['llm_bypass_pct']}%) | total {fp['before_mean_total_ms']:.0f}->"
+            f"{fp['after_mean_total_ms']:.0f}ms ({fp['speedup_x']}x)"
         )
     if report["network_colab"]:
         n = report["network_colab"]

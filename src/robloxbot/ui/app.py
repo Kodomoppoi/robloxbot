@@ -17,6 +17,11 @@ from robloxbot import __version__
 from robloxbot.core.benchmark import run_full_benchmark, save_report
 from robloxbot.core.config import load_settings, resolve_project_root
 from robloxbot.core.diagnostics import collect_diagnostics
+from robloxbot.engines.decision.adapters import build_decision_engine
+from robloxbot.engines.decision.benchmark import (
+    run_decision_benchmark,
+    simulate_fast_path_savings,
+)
 from robloxbot.engines.response.router import ResponseEngine
 from robloxbot.engines.voice.audio_io import (
     AudioDeviceInfo,
@@ -248,13 +253,16 @@ class RobloxBotTesterApp:
         self.notebook.pack(fill="both", expand=True)
 
         self.chat_tab = ttk.Frame(self.notebook, padding=6)
+        self.decision_tab = ttk.Frame(self.notebook, padding=6)
         self.voice_tab = ttk.Frame(self.notebook, padding=6)
         self.diag_tab = ttk.Frame(self.notebook, padding=6)
         self.notebook.add(self.chat_tab, text="Conversa Dinâmica (Fase 3)")
+        self.notebook.add(self.decision_tab, text="Decisão Rápida (Fase 4)")
         self.notebook.add(self.voice_tab, text="Voz Local (Fase 2)")
         self.notebook.add(self.diag_tab, text="Diagnóstico & Segurança (Fase 1)")
 
         self._build_chat_tab()
+        self._build_decision_tab()
         self._build_voice_tab()
         self._build_diag_tab()
 
@@ -307,10 +315,19 @@ class RobloxBotTesterApp:
         self.chat_tts_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(
             row,
-            text="Falar resposta em streaming (Piper)",
+            text="Falar (Piper)",
             variable=self.chat_tts_var,
             style="Card.TCheckbutton",
         ).pack(side="left")
+
+        self.chat_fast_path_var = tk.BooleanVar(value=bool(self._response.enable_fast_path))
+        ttk.Checkbutton(
+            row,
+            text="Fast-path System 1 (<1 ms)",
+            variable=self.chat_fast_path_var,
+            command=self._on_fast_path_toggled,
+            style="Card.TCheckbutton",
+        ).pack(side="left", padx=(10, 0))
 
         self.chat_turns_var = tk.StringVar(
             value=f"Memória: 0 / {self.settings.response.short_memory_turns} turnos"
@@ -391,6 +408,13 @@ class RobloxBotTesterApp:
         prov = self.chat_provider_var.get()
         self._response.set_provider(prov)
         self.chat_box.insert("end", f"[sistema] Provedor alterado para: {prov}\n")
+        self.chat_box.see("end")
+
+    def _on_fast_path_toggled(self) -> None:
+        enabled = bool(self.chat_fast_path_var.get())
+        self._response.enable_fast_path = enabled
+        state = "ON (atalho < 1 ms ativo)" if enabled else "OFF (tudo vai ao LLM)"
+        self.chat_box.insert("end", f"[sistema] Fast-path System 1: {state}\n")
         self.chat_box.see("end")
 
     def _clear_chat_memory(self) -> None:
@@ -504,15 +528,28 @@ class RobloxBotTesterApp:
                 if speak:
                     tts_q.put(sentence)
 
+            def on_decision(dec: Any) -> None:
+                self._events.put(
+                    (
+                        "chat_line",
+                        f"[decisão: {dec.intent} | {dec.emotion} | rota={dec.route} "
+                        f"| {dec.latency_ms:.2f} ms] ",
+                    )
+                )
+
             try:
                 res = self._response.respond_stream(
                     user_text,
                     on_delta=on_delta,
                     on_sentence=on_sentence,
+                    on_decision=on_decision,
                 )
                 tts_q.put(None)
                 speaker_thread.join(timeout=60)
-                self._events.put(("chat_line", "\n"))
+                if res.route == "ignore" and not res.text:
+                    self._events.put(("chat_line", "(ignorado pelo System 1)\n\n"))
+                else:
+                    self._events.put(("chat_line", "\n"))
                 if res.used_fallback:
                     self._events.put(
                         ("chat_line", f"  ↳ fallback ativo ({res.fallback_reason})\n")
@@ -527,9 +564,10 @@ class RobloxBotTesterApp:
                 self._events.put(
                     (
                         "chat_metrics",
-                        f"Métricas [{res.provider}/{res.model}]: STT={stt_ms:.0f} ms | "
+                        f"Métricas [{res.provider}/{res.model} | rota={res.route}]: "
+                        f"STT={stt_ms:.0f} ms | Dec={res.decision_ms:.2f} ms | "
                         f"TTFT={res.ttft_ms:.0f} ms | TTS TTFA={ttfa_str} | "
-                        f"LLM={res.latency_ms:.0f} ms | tok={res.tokens_in}->{res.tokens_out} | "
+                        f"Total={res.latency_ms:.0f} ms | tok={res.tokens_in}->{res.tokens_out} | "
                         f"${res.estimated_usd:.4f}",
                     )
                 )
@@ -547,6 +585,166 @@ class RobloxBotTesterApp:
                 self._events.put(("error", f"Falha no chat: {exc}"))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _build_decision_tab(self) -> None:
+        ctrl = ttk.Frame(self.decision_tab, style="Card.TFrame", padding=12)
+        ctrl.pack(fill="x", pady=(4, 8))
+        ttk.Label(
+            ctrl,
+            text="Classificador System 1 (CPU, 0 VRAM) & Cache de Respostas Rápidas",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+
+        row = ttk.Frame(ctrl, style="Card.TFrame")
+        row.pack(fill="x", pady=(8, 6))
+        ttk.Label(row, text="Motor:", style="Card.TLabel").pack(side="left")
+        self.dec_engine_var = tk.StringVar(value=self.settings.decision.provider)
+        eng_combo = ttk.Combobox(
+            row,
+            textvariable=self.dec_engine_var,
+            values=["rule", "laya", "gliner", "gemini_decision"],
+            state="readonly",
+            width=16,
+        )
+        eng_combo.pack(side="left", padx=(6, 12))
+
+        ttk.Button(
+            row,
+            text="Rodar Benchmark PT-BR (36 frases)",
+            style="Soft.TButton",
+            command=self._run_decision_bench,
+        ).pack(side="left")
+        ttk.Button(
+            row,
+            text="Limpar Cache Dinâmico",
+            style="Soft.TButton",
+            command=self._clear_dynamic_cache,
+        ).pack(side="right")
+
+        in_row = ttk.Frame(ctrl, style="Card.TFrame")
+        in_row.pack(fill="x", pady=(4, 0))
+        self.dec_input_var = tk.StringVar(value="Oi, me explica como funciona um script em Luau?")
+        dec_entry = ttk.Entry(in_row, textvariable=self.dec_input_var, font=("Segoe UI", 10))
+        dec_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        dec_entry.bind("<Return>", lambda _e: self._classify_decision_phrase())
+        ttk.Button(
+            in_row,
+            text="Classificar Frase",
+            style="Primary.TButton",
+            command=self._classify_decision_phrase,
+        ).pack(side="left")
+
+        result_card = ttk.Frame(self.decision_tab, style="Card.TFrame", padding=12)
+        result_card.pack(fill="x", pady=(0, 8))
+        self.dec_summary_var = tk.StringVar(
+            value="Intenção: — | Emoção: — | Gesto: — | Rota: — | Confiança: — | Latência: —"
+        )
+        ttk.Label(
+            result_card,
+            textvariable=self.dec_summary_var,
+            style="Card.TLabel",
+            font=("Consolas", 10, "bold"),
+        ).pack(anchor="w")
+        self.dec_reply_var = tk.StringVar(value="Resposta rápida: —")
+        ttk.Label(
+            result_card,
+            textvariable=self.dec_reply_var,
+            style="Muted.TLabel",
+        ).pack(anchor="w", pady=(4, 0))
+
+        log_card = ttk.Frame(self.decision_tab, style="Card.TFrame", padding=12)
+        log_card.pack(fill="both", expand=True)
+        ttk.Label(
+            log_card, text="Histórico & Resultados do Benchmark PT-BR", style="Section.TLabel"
+        ).pack(anchor="w")
+        self.dec_box = scrolledtext.ScrolledText(
+            log_card,
+            bg="#231912",
+            fg="#f0e4d4",
+            font=("Consolas", 9),
+            relief="flat",
+            wrap="word",
+        )
+        self.dec_box.pack(fill="both", expand=True, pady=(8, 0))
+        self.dec_box.insert(
+            "end",
+            "Teste frases curtas ('Oi!', 'Valeu demais!') vs armadilhas "
+            "('Oi, me explica como funciona um script em Luau?') para ver o roteamento.\n"
+            "Motores 'laya'/'gliner'/'gemini_decision' são adaptadores opcionais "
+            "(nenhum peso é baixado sem sua ordem).\n\n",
+        )
+
+    def _classify_decision_phrase(self) -> None:
+        text = self.dec_input_var.get().strip()
+        if not text:
+            return
+        eng_name = self.dec_engine_var.get()
+        try:
+            engine = build_decision_engine(eng_name, self.settings)
+            dec = engine.classify(text)
+            qr = self._response.quick_reply_cache.lookup_quick_reply(
+                dec
+            ) or self._response.quick_reply_cache.lookup_dynamic(text)
+            self.dec_summary_var.set(
+                f"Intenção: {dec.intent} | Emoção: {dec.emotion} | Gesto: {dec.gesture} | "
+                f"Rota: {dec.route} | Conf: {dec.confidence:.2f} | {dec.latency_ms:.3f} ms"
+            )
+            if qr:
+                self.dec_reply_var.set(f"Resposta rápida ({qr.source}): {qr.text}")
+            elif dec.route == "ignore":
+                self.dec_reply_var.set("Resposta rápida: (silêncio / ruído ignorado)")
+            else:
+                self.dec_reply_var.set(
+                    "Resposta rápida: nenhuma — será enviado ao LLM (emoção já antecipada!)."
+                )
+            self.dec_box.insert(
+                "end",
+                f"[{dec.engine}] '{text}' -> {dec.intent} ({dec.emotion}/{dec.gesture}) "
+                f"rota={dec.route} conf={dec.confidence:.2f} {dec.latency_ms:.3f} ms\n",
+            )
+            self.dec_box.see("end")
+        except Exception as exc:
+            self.dec_summary_var.set(f"Indisponível: {eng_name}")
+            self.dec_reply_var.set(str(exc))
+            self.dec_box.insert("end", f"[aviso {eng_name}] {exc}\n")
+            self.dec_box.see("end")
+
+    def _run_decision_bench(self) -> None:
+        eng_name = self.dec_engine_var.get()
+        try:
+            engine = build_decision_engine(eng_name, self.settings)
+            bench = run_decision_benchmark(engine, iterations=5)
+            savings = simulate_fast_path_savings(
+                llm_ttft_ms=308.85,
+                llm_total_ms=789.64,
+                stt_ms=191.39,
+                tts_ttfa_ms=46.8,
+            )
+            self.dec_box.insert(
+                "end",
+                f"\n=== BENCHMARK PT-BR ({bench['engine']} / {bench['device']}) ===\n"
+                f"Amostras: {bench['samples']} | Intent Acc: {bench['intent_accuracy_pct']}% | "
+                f"Rota Acc: {bench['route_accuracy_pct']}% | "
+                f"Emoção Acc: {bench['emotion_accuracy_pct']}% | "
+                f"Armadilhas: {bench['trap_route_accuracy_pct']}%\n"
+                f"Latência p50={bench['p50_ms']:.4f} ms | p95={bench['p95_ms']:.4f} ms | "
+                f"RAM delta={bench['ram_delta_kb']:.1f} KB\n"
+                f"Economia sessão 12 turnos (ref Colab T4): LLM "
+                f"{savings['llm_calls_before']}->{savings['llm_calls_after']} "
+                f"(-{savings['llm_bypass_pct']}%) | média "
+                f"{savings['before_mean_total_ms']:.0f}->{savings['after_mean_total_ms']:.0f} ms "
+                f"({savings['speedup_x']}x)\n\n",
+            )
+            self.dec_box.see("end")
+        except Exception as exc:
+            self.dec_box.insert("end", f"[aviso benchmark {eng_name}] {exc}\n")
+            self.dec_box.see("end")
+
+    def _clear_dynamic_cache(self) -> None:
+        count = self._response.quick_reply_cache.dynamic_size
+        self._response.quick_reply_cache.clear_dynamic()
+        self.dec_box.insert("end", f"[cache] {count} entrada(s) dinâmica(s) limpa(s).\n")
+        self.dec_box.see("end")
 
     def _build_voice_tab(self) -> None:
         # Card 1: Push-to-Talk (microfone real)
@@ -1165,7 +1363,7 @@ def main(argv: list[str] | None = None) -> int:
     app = RobloxBotTesterApp(root, autoload_devices=not args.smoke_test)
     if args.smoke_test:
         root.update_idletasks()
-        assert app.notebook.index("end") == 3
+        assert app.notebook.index("end") == 4
         root.destroy()
         print("GUI_SMOKE_OK")
         return 0

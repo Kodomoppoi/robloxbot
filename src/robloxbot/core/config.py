@@ -41,9 +41,12 @@ class VoiceSettings(_Base):
 
 
 class DecisionSettings(_Base):
-    provider: Literal["rule", "laya", "gliner"] = "rule"
+    provider: Literal["rule", "laya", "gliner", "gemini_decision"] = "rule"
     fallback_provider: str = "rule"
     device: Literal["cpu", "cuda"] = "cpu"
+    fast_path_enabled: bool = True
+    cache_confidence_threshold: float = Field(default=0.75, ge=0.0, le=1.0)
+    max_cache_entries: int = Field(default=128, ge=0, le=2048)
 
 
 class ResponseSettings(_Base):

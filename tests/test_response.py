@@ -96,6 +96,7 @@ def test_response_engine_fallback_and_logging(tmp_path: Path) -> None:
         provider=_FailingProvider(),
         fallback_provider=LocalStubLLMProvider(),
         budget_guard=guard,
+        enable_fast_path=False,
     )
     deltas: list[str] = []
     sentences: list[str] = []
@@ -126,6 +127,7 @@ def test_response_engine_blocks_when_token_limit_hit(tmp_path: Path) -> None:
         provider=_FailingProvider(),
         fallback_provider=LocalStubLLMProvider(),
         budget_guard=guard,
+        enable_fast_path=False,
     )
     res = engine.respond_stream("Olá!")
     assert res.used_fallback is True
