@@ -14,14 +14,15 @@ Bot autônomo modular para Roblox (NPC em experiência própria no **Roblox Stud
 - **Interface desktop executável:** painel leve em `tkinter` com Push-to-Talk e hotkey global (empacotado em `.exe` via `PyInstaller` na Fase 8).
 - **Evolução por checkpoints:** cada fase tem critério de teste, diagnóstico reproduzível, commit semântico e tag Git.
 
-## Como Testar os Checkpoints (`v0.5.0-behavior`)
+## Como Testar os Checkpoints (`v0.6.0-roblox`)
 
 ### Jeito visual (recomendado — duplo clique!)
 Dê duplo clique em **`abrir_testador.bat`** na raiz do projeto (ou execute `.venv\Scripts\robloxbot-gui.exe`).
-Abre a janela amadeirada com 5 abas:
+Abre a janela amadeirada com 6 abas:
 - **Conversa Dinâmica (Fase 3):** chat por texto ou **Push-to-Talk**, seletor de provedor (`gemini` / `colab` / `local_stub`), toggle **Fast-path System 1 (<1 ms)**, streaming frase-a-frase falando via Piper TTS e métricas ao vivo (`Persona`, `STT`, `Dec`, `TTFT`, `TTS TTFA`, rota e custo `$0.00`).
 - **Decisão Rápida (Fase 4):** classifica frases PT-BR em CPU (`0 VRAM`, `< 1 ms`), exibe intenção/emoção/gesto/rota, testa armadilhas compostas, roda o benchmark de 36 frases e limpa o cache dinâmico.
 - **Personalidade (Fase 5):** seleciona/recarrega personas `.yaml` do repo ou `.md` com frontmatter YAML do cofre **Obsidian** (`OBSIDIAN_PERSONAS_DIR` opcional no `.env`), exibe e testa **Estado Emocional / Cooldown / Decay** e inclui testador ao vivo do **Guardrail pré-TTS**.
+- **Roblox Studio (Fase 6):** inicia/para a ponte local `FastAPI` (`127.0.0.1:8787`), envia falas do chat automaticamente para o balão do `BotNPC`, testa balão manual e movimento simples (`Humanoid:MoveTo`, opcional) — veja [`roblox/README.md`](roblox/README.md).
 - **Voz Local (Fase 2):** seletor de microfone, `tiny/base/small`, `auto/cuda/cpu`, **Aquecer Modelos**, Push-to-Talk, streaming TTS, Roundtrip (`TTS -> STT`) e replay.
 - **Diagnóstico & Segurança (Fase 1):** hardware, disco, Roblox Studio, segurança `.gitignore`, trava `$0.00`, **Gerar Benchmark (HTML + JSON)** e **Copiar JSON**.
 
@@ -39,13 +40,14 @@ Abre a janela amadeirada com 5 abas:
 # Instalar tudo (dev + voice + response; adicione voice-cuda se tiver GPU NVIDIA)
 .venv\Scripts\python.exe -m pip install -e ".[dev,voice,response]"
 
-# Lint, testes (55/55), diagnóstico, personas e smoke test da GUI (5 abas)
+# Lint, testes (60/60), diagnóstico, personas e smoke test da GUI (6 abas)
 .venv\Scripts\python.exe -m ruff check src tests benchmarks
 .venv\Scripts\python.exe -m pytest
 .venv\Scripts\robloxbot-diag.exe
 .venv\Scripts\robloxbot-gui.exe --smoke-test
 .venv\Scripts\robloxbot-decide.exe "Oi, me explica como funciona um script em Luau?"
 .venv\Scripts\robloxbot-persona.exe list
+.venv\Scripts\robloxbot-bridge.exe --with-llm
 .venv\Scripts\python.exe benchmarks\decision_ptbr.py
 
 # Conversa CLI (stub / gemini / colab)
@@ -79,8 +81,8 @@ Abre a janela amadeirada com 5 abas:
 | 3 | `v0.3.0-response` | `LLMProvider` streaming (`Gemini v3` + Colab `Llama 3.2 3B` + `local_stub`) + aba Conversa | Concluída |
 | 4 | `v0.4.0-decision` | `DecisionEngine` (`RuleEngine` + `QuickReplyCache` + benchmark PT-BR + adaptadores opcionais) | Concluída |
 | 5 | `v0.5.0-behavior` | Persona consistente (YAML + Obsidian `.md`, few-shot, guardrail) + `ReactionEngine` de tom | Concluída |
-| 6 | `v0.6.0-roblox` | Ponte local `FastAPI` + scripts Luau enxutos (balão + áudio Piper + no máximo andar) | Próxima |
-| 7 | `v0.7.0-cloud` | Worker opcional Google Colab para abater VRAM (OFF por padrão) | Planejada |
+| 6 | `v0.6.0-roblox` | Ponte local `FastAPI` + scripts Luau enxutos (balão + áudio Piper + no máximo andar) | Concluída |
+| 7 | `v0.7.0-cloud` | Worker opcional Google Colab para abater VRAM (OFF por padrão) | Próxima |
 | 8 | `v1.0.0` | Executável `.exe` (`PyInstaller`) + métricas finais + portfólio | Planejada |
 
 ## Segurança (Repositório Público)

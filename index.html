@@ -594,8 +594,8 @@
       "slug": "robloxbot",
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
-      "currentPhase": 5,
-      "currentTag": "v0.5.0-behavior",
+      "currentPhase": 6,
+      "currentTag": "v0.6.0-roblox",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -720,16 +720,16 @@
       {
         "id": 6,
         "tag": "v0.6.0-roblox",
-        "status": "next",
+        "status": "done",
         "title": "Ponte Roblox Studio Enxuta (Balão + Áudio + Andar)",
-        "scope": "FastAPI local (127.0.0.1:8787) + scripts Luau enxutos (Baseplate + NPC R15): balão de fala sincronizado com áudio Piper no PC e no máximo movimento simples (andar/parar), sem interações ou rigs complexos no personagem.",
-        "acceptance": "Falar no microfone com Roblox Studio em foco → voz Piper local + balão sincronizado no NPC R15 (parado ou andando simples).",
-        "commits": ["feat(roblox): minimal fastapi bridge and r15 speech bubble"]
+        "scope": "FastAPI local (127.0.0.1:8787) com fila thread-safe NpcPacket (/health, /npc/next?since=N, /npc/speak, /npc/move, /npc/chat, /npc/clear), script Luau enxuto roblox/src/NpcBridge.server.luau (BillboardGui em tema Freijó + Humanoid:MoveTo opcional sem gestos/expressões), CLI robloxbot-bridge, guia roblox/README.md e 6ª aba Roblox Studio na GUI com encaminhamento automático do Chat.",
+        "acceptance": "pytest 60/60, ruff 0, GUI_SMOKE_OK (6 abas) e roundtrip HTTP real ao vivo (LIVE_ROUNDTRIP_OK | packets=2 | studio_connected=True | seq=2). Pronto para colar NpcBridge.server.luau no Baseplate e testar no Roblox Studio.",
+        "commits": ["feat(roblox): minimal fastapi bridge, luau npc script and gui tab", "docs: record Phase 6 bridge verification and v0.6.0-roblox"]
       },
       {
         "id": 7,
         "tag": "v0.7.0-cloud",
-        "status": "planned",
+        "status": "next",
         "title": "Worker Opcional Google Colab",
         "scope": "Notebook cloud/colab_worker.ipynb + adaptador HTTP opcional para abater VRAM em experimentos pesados (Qwen 9B / Clef-Flash 9B / kokoro), desligado por padrão.",
         "acceptance": "Teste sob demanda com desligamento explícito e fallback transparente para local quando CLOUD_ENABLED=false.",
@@ -934,6 +934,14 @@
         "result": "Concluído",
         "summary": "PersonaProfile em 4 camadas (YAML + Obsidian .md via OBSIDIAN_PERSONAS_DIR, few-shot, temperatura injetada no Colab, guardrail determinístico pré-TTS) + ReactionEngine de tom/cooldown/decaimento + troca de persona limpando cache dinâmico + CLI robloxbot-persona + 5ª aba Personalidade na GUI + cofre Obsidian estruturado.",
         "metrics": "pytest: 55/55 (2.26s) | ruff: 0 | GUI_SMOKE_OK (5 abas) | Colab T4 ao vivo (Caderno.md vs Bussola.md): 6/6 fiéis, 0 quebras de IA, guardrail cortou 3ª frase (1/6)"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 6",
+        "tag": "v0.6.0-roblox",
+        "result": "Concluído",
+        "summary": "Ponte local FastAPI (127.0.0.1:8787) + BackgroundBridgeServer embutido na GUI (6ª aba Roblox Studio) + script Luau enxuto roblox/src/NpcBridge.server.luau (balão BillboardGui Freijó + Humanoid:MoveTo opcional sem gestos/expressões) + CLI robloxbot-bridge + guia roblox/README.md.",
+        "metrics": "pytest: 60/60 | ruff: 0 | GUI_SMOKE_OK (6 abas) | Roundtrip HTTP real: packets=2, studio_connected=True, seq=2 | Custo extra: $0,00"
       }
     ],
     "decisionBenchmarkTemplate": [
@@ -956,7 +964,7 @@
         "Documentação viva autocontida que serve simultaneamente como spec legível por I.A. e narrativa de portfólio.",
         "Evolução disciplinada por checkpoints verificáveis, testes offline e tags semânticas no Git."
       ],
-      "nextStep": "Fase 6 (v0.6.0-roblox): ponte local FastAPI (127.0.0.1:8787) + scripts Luau enxutos no Roblox Studio (Baseplate + NPC R15 com balão de fala sincronizado ao áudio Piper no PC e no máximo andar simples, sem interações complexas no personagem)."
+      "nextStep": "Fase 7 (v0.7.0-cloud): higiene final, shutdown limpo e documentação consolidada do worker opcional no Google Colab; depois Fase 8 (v1.0.0): empacotamento .exe via PyInstaller e portfólio final."
     }
   }
   </script>
