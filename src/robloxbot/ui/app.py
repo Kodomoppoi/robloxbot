@@ -20,8 +20,10 @@ from robloxbot.engines.response.router import ResponseEngine
 from robloxbot.engines.voice.audio_io import (
     AudioDeviceInfo,
     PushToTalkRecorder,
+    default_audio_indices,
     list_audio_devices,
     play_wav,
+    wav_peak_rms,
 )
 from robloxbot.engines.voice.cli import text_similarity
 from robloxbot.engines.voice.stt_whisper import FasterWhisperSTTProvider
@@ -71,6 +73,7 @@ class RobloxBotTesterApp:
         self._response = ResponseEngine(self.settings)
         self._chat_ptt_active = False
         self._input_devices: list[AudioDeviceInfo] = []
+        self._output_devices: list[AudioDeviceInfo] = []
         self._last_wav: Path | None = None
         self._last_diag: dict[str, Any] | None = None
 
@@ -211,6 +214,26 @@ class RobloxBotTesterApp:
             relief="flat",
         )
         self.status_badge.pack(side="right", padx=(10, 0))
+
+        # ---- Barra global de Áudio (Entrada + Saída visível em todas as abas) ----
+        audio_bar = ttk.Frame(container, style="Card.TFrame", padding=(12, 8))
+        audio_bar.pack(fill="x", pady=(0, 8))
+        ttk.Label(audio_bar, text="Mic:", style="Card.TLabel").pack(side="left")
+        self.mic_var = tk.StringVar()
+        self.mic_combo = ttk.Combobox(
+            audio_bar, textvariable=self.mic_var, state="readonly", width=34
+        )
+        self.mic_combo.pack(side="left", padx=(6, 12), fill="x", expand=True)
+
+        ttk.Label(audio_bar, text="Saída:", style="Card.TLabel").pack(side="left")
+        self.out_var = tk.StringVar()
+        self.out_combo = ttk.Combobox(
+            audio_bar, textvariable=self.out_var, state="readonly", width=34
+        )
+        self.out_combo.pack(side="left", padx=(6, 8), fill="x", expand=True)
+        ttk.Button(
+            audio_bar, text="↻", style="Soft.TButton", width=3, command=self.refresh_devices
+        ).pack(side="left")
 
         # ---- Abas ----
         self.notebook = ttk.Notebook(container)
@@ -399,6 +422,17 @@ class RobloxBotTesterApp:
 
             def worker() -> None:
                 try:
+                    peak, rms = wav_peak_rms(wav_in)
+                    if peak < 50:
+                        self._events.put(
+                            (
+                                "chat_line",
+                                f"[aviso mic] Áudio silencioso (peak={peak}, rms={rms}). "
+                                "Troque o seletor 'Mic' no topo da janela!\n",
+                            )
+                        )
+                        self._events.put(("done", "Mic mudo"))
+                        return
                     trans = self._stt.transcribe(wav_in, language="pt")
                     if not trans.text.strip():
                         self._events.put(("chat_line", "[sistema] Nenhuma fala detectada.\n"))
@@ -432,20 +466,35 @@ class RobloxBotTesterApp:
         speak = self.chat_tts_var.get()
 
         def worker() -> None:
+            tts_q: queue.Queue[str | None] = queue.Queue()
             first_ttfa: list[float] = []
+            tts_errors: list[str] = []
+            out_dev = self._selected_output_index()
+
+            def tts_worker() -> None:
+                while True:
+                    sent = tts_q.get()
+                    if sent is None:
+                        return
+                    if not speak:
+                        continue
+                    try:
+                        sr = self._tts.stream_play(sent, device=out_dev)
+                        if not first_ttfa:
+                            first_ttfa.append(sr.ttfa_ms)
+                    except Exception as exc:
+                        tts_errors.append(str(exc))
+                        self._events.put(("chat_line", f"\n[erro TTS] {exc}\n"))
+
+            speaker_thread = threading.Thread(target=tts_worker, daemon=True)
+            speaker_thread.start()
 
             def on_delta(chunk: str) -> None:
                 self._events.put(("chat_delta", chunk))
 
             def on_sentence(sentence: str) -> None:
-                if not speak:
-                    return
-                try:
-                    sr = self._tts.stream_play(sentence)
-                    if not first_ttfa:
-                        first_ttfa.append(sr.ttfa_ms)
-                except Exception as exc:
-                    self._events.put(("chat_line", f"\n[erro TTS] {exc}"))
+                if speak:
+                    tts_q.put(sentence)
 
             try:
                 res = self._response.respond_stream(
@@ -453,19 +502,26 @@ class RobloxBotTesterApp:
                     on_delta=on_delta,
                     on_sentence=on_sentence,
                 )
+                tts_q.put(None)
+                speaker_thread.join(timeout=60)
                 self._events.put(("chat_line", "\n"))
                 if res.used_fallback:
                     self._events.put(
                         ("chat_line", f"  ↳ fallback ativo ({res.fallback_reason})\n")
                     )
                 self._events.put(("chat_line", "\n"))
-                ttfa_str = f"{first_ttfa[0]:.0f} ms" if first_ttfa else "off"
+                if first_ttfa:
+                    ttfa_str = f"{first_ttfa[0]:.0f} ms"
+                elif tts_errors:
+                    ttfa_str = "erro"
+                else:
+                    ttfa_str = "off"
                 self._events.put(
                     (
                         "chat_metrics",
                         f"Métricas [{res.provider}/{res.model}]: STT={stt_ms:.0f} ms | "
                         f"TTFT={res.ttft_ms:.0f} ms | TTS TTFA={ttfa_str} | "
-                        f"Total={res.latency_ms:.0f} ms | tok={res.tokens_in}->{res.tokens_out} | "
+                        f"LLM={res.latency_ms:.0f} ms | tok={res.tokens_in}->{res.tokens_out} | "
                         f"${res.estimated_usd:.4f}",
                     )
                 )
@@ -478,6 +534,7 @@ class RobloxBotTesterApp:
                 )
                 self._events.put(("done", "Pronto"))
             except Exception as exc:
+                tts_q.put(None)
                 self._events.put(("chat_line", f"\n[erro] {exc}\n"))
                 self._events.put(("error", f"Falha no chat: {exc}"))
 
@@ -489,21 +546,9 @@ class RobloxBotTesterApp:
         ptt_card.pack(fill="x", pady=(4, 10))
         ttk.Label(
             ptt_card,
-            text="1. Push-to-Talk (Seu Microfone -> Whisper STT -> Piper TTS)",
+            text="1. Push-to-Talk (Mic do topo -> Whisper STT -> Piper TTS na Saída do topo)",
             style="Section.TLabel",
-        ).pack(anchor="w")
-
-        row_mic = ttk.Frame(ptt_card, style="Card.TFrame")
-        row_mic.pack(fill="x", pady=(8, 10))
-        ttk.Label(row_mic, text="Microfone:", style="Card.TLabel").pack(side="left")
-        self.mic_var = tk.StringVar()
-        self.mic_combo = ttk.Combobox(
-            row_mic, textvariable=self.mic_var, state="readonly", width=54
-        )
-        self.mic_combo.pack(side="left", padx=(8, 8), fill="x", expand=True)
-        ttk.Button(
-            row_mic, text="Atualizar", style="Soft.TButton", command=self.refresh_devices
-        ).pack(side="left")
+        ).pack(anchor="w", pady=(0, 8))
 
         row_btn = ttk.Frame(ptt_card, style="Card.TFrame")
         row_btn.pack(fill="x")
@@ -753,27 +798,52 @@ class RobloxBotTesterApp:
     def refresh_devices(self) -> None:
         try:
             all_devs = list_audio_devices()
+            def_in, def_out = default_audio_indices()
+
             self._input_devices = [d for d in all_devs if d.max_input_channels > 0]
-            labels = [
+            in_labels = [
                 f"[{d.index}] {d.name} ({int(d.default_samplerate)} Hz)"
                 for d in self._input_devices
             ]
-            self.mic_combo["values"] = labels
-            if labels and not self.mic_var.get():
-                # Prioriza microfone real (evita mapeador genérico se existir)
-                preferred = next(
-                    (i for i, d in enumerate(self._input_devices) if "WO Mic" in d.name),
+            self.mic_combo["values"] = in_labels
+            if in_labels and not self.mic_var.get():
+                # Respeita o microfone padrão do Windows (corrige bug que travava em WO Mic).
+                preferred_in = next(
+                    (i for i, d in enumerate(self._input_devices) if d.index == def_in),
                     0,
                 )
-                self.mic_combo.current(preferred)
-            self._append_log(f"Microfones detectados: {len(self._input_devices)}")
+                self.mic_combo.current(preferred_in)
+
+            self._output_devices = [d for d in all_devs if d.max_output_channels > 0]
+            out_labels = [
+                f"[{d.index}] {d.name} ({int(d.default_samplerate)} Hz)"
+                for d in self._output_devices
+            ]
+            self.out_combo["values"] = out_labels
+            if out_labels and not self.out_var.get():
+                preferred_out = next(
+                    (i for i, d in enumerate(self._output_devices) if d.index == def_out),
+                    0,
+                )
+                self.out_combo.current(preferred_out)
+
+            self._append_log(
+                f"Áudio detectado: {len(self._input_devices)} mics "
+                f"(padrão={def_in}), {len(self._output_devices)} saídas (padrão={def_out})."
+            )
         except Exception as exc:
-            self._append_log(f"Erro ao listar microfones: {exc}")
+            self._append_log(f"Erro ao listar dispositivos de áudio: {exc}")
 
     def _selected_mic_index(self) -> int | None:
         idx = self.mic_combo.current()
         if 0 <= idx < len(self._input_devices):
             return self._input_devices[idx].index
+        return None
+
+    def _selected_output_index(self) -> int | None:
+        idx = self.out_combo.current()
+        if 0 <= idx < len(self._output_devices):
+            return self._output_devices[idx].index
         return None
 
     # ---------------- AÇÕES DE VOZ ----------------
@@ -812,16 +882,33 @@ class RobloxBotTesterApp:
         self._append_log(f"Áudio capturado ({rec_dur:.2f}s). Transcrevendo com Whisper...")
         echo = self.echo_var.get()
         wav_out = self.tmp_dir / "gui_ptt_echo.wav"
+        out_dev = self._selected_output_index()
 
         def worker() -> None:
             try:
+                peak, rms = wav_peak_rms(wav_in)
+                if peak < 50:
+                    self._events.put(
+                        (
+                            "log",
+                            f"AVISO: Áudio silencioso (peak={peak}, rms={rms}). "
+                            "Troque o seletor 'Mic' no topo da janela!",
+                        )
+                    )
+                    self._events.put(("done", "Mic mudo"))
+                    return
                 trans = self._stt.transcribe(wav_in, language="pt")
-                self._events.put(("log", f"Você disse ({trans.latency_ms:.0f} ms, {trans.device}): "
-                                  f"{trans.text or '(silêncio)'}"))
+                self._events.put(
+                    (
+                        "log",
+                        f"Você disse ({trans.latency_ms:.0f} ms, {trans.device}, peak={peak}): "
+                        f"{trans.text or '(silêncio)'}",
+                    )
+                )
                 if echo and trans.text.strip():
                     reply = f"Você disse: {trans.text}"
                     if self.stream_var.get():
-                        sr = self._tts.stream_play(reply)
+                        sr = self._tts.stream_play(reply, device=out_dev)
                         self._events.put(
                             (
                                 "log",
@@ -839,7 +926,7 @@ class RobloxBotTesterApp:
                                 f"dur={synth.audio_duration_sec:.2f}s | RTF={synth.rtf:.3f}",
                             )
                         )
-                        play_wav(synth.audio_path)
+                        play_wav(synth.audio_path, device=out_dev)
                 self._events.put(("done", "Pronto"))
             except Exception as exc:
                 self._events.put(("error", f"Falha no PTT: {exc}"))
@@ -854,11 +941,12 @@ class RobloxBotTesterApp:
         self._set_busy(True)
         self._set_status("Sintetizando...", "busy")
         out = self.tmp_dir / "gui_tts.wav"
+        out_dev = self._selected_output_index()
 
         def worker() -> None:
             try:
                 if self.stream_var.get():
-                    sr = self._tts.stream_play(text)
+                    sr = self._tts.stream_play(text, device=out_dev)
                     self._events.put(
                         (
                             "log",
@@ -878,7 +966,7 @@ class RobloxBotTesterApp:
                             f"RTF={synth.rtf:.3f}",
                         )
                     )
-                    play_wav(synth.audio_path)
+                    play_wav(synth.audio_path, device=out_dev)
                 self._events.put(("done", "Pronto"))
             except Exception as exc:
                 self._events.put(("error", f"Falha no TTS: {exc}"))
@@ -893,6 +981,7 @@ class RobloxBotTesterApp:
         self._set_busy(True)
         self._set_status("Roundtrip...", "busy")
         out = self.tmp_dir / "gui_roundtrip.wav"
+        out_dev = self._selected_output_index()
 
         def worker() -> None:
             try:
@@ -908,7 +997,7 @@ class RobloxBotTesterApp:
                         f"(RTF {synth.rtf:.3f}) | STT={trans.latency_ms:.0f}ms ({trans.device})",
                     )
                 )
-                play_wav(synth.audio_path)
+                play_wav(synth.audio_path, device=out_dev)
                 self._events.put(("done", "Pronto"))
             except Exception as exc:
                 self._events.put(("error", f"Falha no Roundtrip: {exc}"))
@@ -919,10 +1008,11 @@ class RobloxBotTesterApp:
         if not self._last_wav or not self._last_wav.is_file():
             return
         wav = self._last_wav
+        out_dev = self._selected_output_index()
 
         def worker() -> None:
             try:
-                play_wav(wav)
+                play_wav(wav, device=out_dev)
             except Exception as exc:
                 self._events.put(("error", f"Erro ao reproduzir: {exc}"))
 

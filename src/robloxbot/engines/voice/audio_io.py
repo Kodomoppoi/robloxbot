@@ -49,13 +49,39 @@ def wav_duration_sec(audio_path: Path) -> float:
         return frames / float(rate) if rate > 0 else 0.0
 
 
-def play_wav(audio_path: Path) -> None:
-    """Reproduz um arquivo WAV localmente nos alto-falantes do PC."""
+def default_audio_indices() -> tuple[int | None, int | None]:
+    """Retorna (input_index, output_index) padrão do sistema operacional."""
+    import sounddevice as sd
+
+    pair = sd.default.device
+    if pair is None:
+        return None, None
+    in_idx = int(pair[0]) if pair[0] is not None and int(pair[0]) >= 0 else None
+    out_idx = int(pair[1]) if pair[1] is not None and int(pair[1]) >= 0 else None
+    return in_idx, out_idx
+
+
+def wav_peak_rms(audio_path: Path) -> tuple[int, float]:
+    """Retorna (peak_int16, rms) de um WAV PCM-16 para detectar gravações silenciosas."""
+    import numpy as np
+
+    with wave.open(str(audio_path), "rb") as wf:
+        raw = wf.readframes(wf.getnframes())
+    if not raw:
+        return 0, 0.0
+    arr = np.frombuffer(raw, dtype=np.int16)
+    peak = int(np.max(np.abs(arr))) if arr.size else 0
+    rms = float(np.sqrt(np.mean(arr.astype(np.float32) ** 2))) if arr.size else 0.0
+    return peak, round(rms, 1)
+
+
+def play_wav(audio_path: Path, *, device: int | str | None = None) -> None:
+    """Reproduz um arquivo WAV localmente no dispositivo de saída escolhido."""
     import sounddevice as sd
     import soundfile as sf
 
     data, sample_rate = sf.read(str(audio_path), dtype="float32")
-    sd.play(data, sample_rate)
+    sd.play(data, sample_rate, device=device)
     sd.wait()
 
 

@@ -148,7 +148,12 @@ class PiperTTSProvider:
             load_ms=round(self._load_ms, 2),
         )
 
-    def stream_play(self, text: str) -> StreamResult:
+    def stream_play(
+        self,
+        text: str,
+        *,
+        device: int | str | None = None,
+    ) -> StreamResult:
         """Sintetiza e reproduz chunk-a-chunk em memória, medindo TTFA real."""
         import numpy as np
         import sounddevice as sd
@@ -164,7 +169,12 @@ class PiperTTSProvider:
         chunks = 0
         total_samples = 0
 
-        with sd.OutputStream(samplerate=sample_rate, channels=1, dtype="int16") as stream:
+        with sd.OutputStream(
+            samplerate=sample_rate,
+            channels=1,
+            dtype="int16",
+            device=device,
+        ) as stream:
             for chunk in voice.synthesize(cleaned):
                 raw = getattr(chunk, "audio_int16_bytes", b"")
                 if not raw:
@@ -220,7 +230,8 @@ class StubTTSProvider:
             load_ms=0.0,
         )
 
-    def stream_play(self, text: str) -> StreamResult:
+    def stream_play(self, text: str, *, device: int | str | None = None) -> StreamResult:
+        del device
         if not text.strip():
             raise ValueError("Texto vazio não pode ser sintetizado.")
         return StreamResult(

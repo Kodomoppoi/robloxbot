@@ -128,3 +128,20 @@ def test_stub_stream_play_and_cli_stream_flag() -> None:
     args = build_parser().parse_args(["tts", "Oi", "--stream"])
     assert args.command == "tts"
     assert args.stream is True
+
+
+def test_wav_peak_rms_detects_silence(tmp_path: Path) -> None:
+    import wave
+
+    from robloxbot.engines.voice.audio_io import wav_peak_rms
+
+    silent_wav = tmp_path / "silent.wav"
+    with wave.open(str(silent_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"\x00\x00" * 1600)
+
+    peak, rms = wav_peak_rms(silent_wav)
+    assert peak == 0
+    assert rms == 0.0
