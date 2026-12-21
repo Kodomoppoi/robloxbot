@@ -14,27 +14,34 @@ Bot autônomo modular para Roblox (NPC em experiência própria no **Roblox Stud
 - **Interface desktop executável:** painel leve em `tkinter` com Push-to-Talk e hotkey global (empacotado em `.exe` via `PyInstaller` na Fase 8).
 - **Evolução por checkpoints:** cada fase tem critério de teste, diagnóstico reproduzível, commit semântico e tag Git.
 
-## Como Testar o Checkpoint Atual (`v0.1.0-core`)
+## Como Testar os Checkpoints (`v0.2.0-voice`)
 
 ```powershell
-# 1. Criar e ativar o ambiente virtual (primeira vez)
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -e ".[dev]"
+# 1. Instalar dependências (core + dev + voice)
+.venv\Scripts\python.exe -m pip install -e ".[dev,voice]"
 
-# 2. Rodar testes unitários + lint
+# 2. Lint, testes unitários e diagnóstico geral
 .venv\Scripts\python.exe -m ruff check src tests
 .venv\Scripts\python.exe -m pytest
-
-# 3. Rodar diagnóstico local (hardware, Git, segurança, FinOps e smoke test)
 .venv\Scripts\robloxbot-diag.exe
-# ou saída JSON:
-.venv\Scripts\robloxbot-diag.exe --json
+
+# 3. Voz local: dispositivos, download da voz PT-BR e roundtrip TTS -> STT
+.venv\Scripts\robloxbot-voice.exe devices
+.venv\Scripts\robloxbot-voice.exe download --voice pt_BR-faber-medium
+.venv\Scripts\robloxbot-voice.exe roundtrip "Olá, tudo bem por aí? Eu sou o bot do Roblox!" --play
+
+# 4. Push-to-Talk interativo no seu microfone (ENTER inicia / ENTER para)
+.venv\Scripts\robloxbot-voice.exe ptt
 ```
 
-### Resultado verificado em `2026-12-20`
+### Métricas reais verificadas (`2026-12-20`)
 - `ruff check src tests` → **All checks passed**
-- `pytest` → **18 passed in 1.44s**
-- `robloxbot-diag` → **PASS** (`RTX 3060 12288 MiB`, `68.2 GB` livres em `E:`, `Roblox Studio: OK`, `Segurança Git: OK`, `cap=$0.00`, `paid_blocked=True`, `free_allowed=True`).
+- `pytest` → **27 passed in 1.49s**
+- **Roundtrip PT-BR real (`piper-tts` → `faster-whisper small`):**
+  - Similaridade: **`100.0%`** em 2/2 frases de teste.
+  - TTS (`pt_BR-faber-medium`, CPU, `60.3 MB`, 0 VRAM): **`170–219 ms`** (**RTF `0.069–0.077`**, ~13–14,5× mais rápido que tempo real).
+  - STT (`faster-whisper small`, `463.7 MB`): **`2.02–2.06 s`** em CPU `int8` (fallback automático porque `cublas64_12.dll` não está instalado no Windows; áudio lido via `soundfile`/`numpy` contornando incompatibilidade `faster-whisper 1.2.1` + `av 19.1.0`).
+  - Disco livre em `E:`: **`67.4 GB`** (modelos ficam em `models/`, ignorado pelo Git).
 
 ## Roadmap
 
@@ -42,8 +49,8 @@ python -m venv .venv
 | :--- | :--- | :--- | :--- |
 | 0 | `v0.0.1-docs` | Documentação viva (`index.html`), `.gitignore`, `.env.example`, GitHub público | Concluída |
 | 1 | `v0.1.0-core` | `.venv`, `LICENSE` MIT, contratos `Pydantic`, `EventBus`, `BudgetGuard`, `robloxbot-diag`, `pytest` | Concluída |
-| 2 | `v0.2.0-voice` | STT `faster-whisper` (Push-to-Talk) + TTS `piper-tts` (CPU) | Próxima |
-| 3 | `v0.3.0-response` | `LLMProvider` plugável (`Gemini` + fallback `Ollama`/stub) + memória curta | Planejada |
+| 2 | `v0.2.0-voice` | STT `faster-whisper` (Push-to-Talk) + TTS `piper-tts` (CPU) + `robloxbot-voice` | Concluída |
+| 3 | `v0.3.0-response` | `LLMProvider` plugável (`Gemini` + fallback `Ollama`/stub) + memória curta | Próxima |
 | 4 | `v0.4.0-decision` | `DecisionEngine` (`RuleEngine` + benchmark `Laya` vs `GLiNER` em PT-BR) | Planejada |
 | 5 | `v0.5.0-behavior` | Personalidade (`persona.yaml`) + máquina de estados emocional e cooldowns | Planejada |
 | 6 | `v0.6.0-roblox` | `FastAPI` local + scripts Luau (Baseplate + NPC R15) + GUI desktop | Planejada |
@@ -52,14 +59,7 @@ python -m venv .venv
 
 ## Segurança (Repositório Público)
 
-Nunca versione:
-- `.env`, chaves de API ou arquivos `*credentials*.json`;
-- gravações de microfone (`tmp_audio/`, `*.wav`, `*.mp3`, `*.ogg`);
-- logs de conversa/uso (`logs/`, `*.jsonl`);
-- pesos de modelos (`models/`, `*.onnx`, `*.gguf`, `*.bin`, `*.pt`);
-- ambiente virtual (`.venv/`) e builds/executáveis (`build/`, `dist/`, `*.exe`).
-
-Verifique sempre com `git status` e `.venv\Scripts\robloxbot-diag.exe` antes de cada commit.
+Nunca versione: `.env`, chaves de API, `*credentials*.json`, áudios (`tmp_audio/`, `*.wav`, `*.mp3`, `*.ogg`), logs (`logs/`, `*.jsonl`), pesos de modelos (`models/`, `*.onnx`, `*.gguf`, `*.bin`, `*.pt`), `.venv/` e builds/executáveis (`build/`, `dist/`, `*.exe`).
 
 ## Licença
 

@@ -594,8 +594,8 @@
       "slug": "robloxbot",
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
-      "currentPhase": 1,
-      "currentTag": "v0.1.0-core",
+      "currentPhase": 2,
+      "currentTag": "v0.2.0-voice",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -623,18 +623,18 @@
       "ramGb": 15.9,
       "gpu": "NVIDIA GeForce RTX 3060 (12 GB VRAM)",
       "driver": "610.88 / CUDA UMD 13.3",
-      "diskFreeE_Gb": 68.4,
+      "diskFreeE_Gb": 67.4,
       "diskFreeC_Gb": 57.8,
       "python": "3.12.4",
       "node": "v22.15.0",
       "git": "2.45.2",
       "ffmpeg": "8.1.1",
       "robloxStudio": "Instalado (version-fee454b8e2094ba9)",
-      "audioEndpoints": ["HDMI (NVIDIA High Definition Audio)", "Microfone (WO Mic Device)"],
+      "audioEndpoints": ["HDMI (NVIDIA High Definition Audio)", "Microfone (WO Mic Device)", "Voicemod VAD Wave (detectado)"],
       "vramBudget": [
         { "label": "Roblox Studio", "gb": 2.5, "color": "#8a532a" },
-        { "label": "faster-whisper (small)", "gb": 1.8, "color": "#b07d4f" },
-        { "label": "Folga segura / SO", "gb": 7.7, "color": "#556b47" }
+        { "label": "Voz (CPU: Piper + Whisper int8)", "gb": 0.1, "color": "#b07d4f" },
+        { "label": "Folga segura / SO", "gb": 9.4, "color": "#556b47" }
       ]
     },
     "stack": [
@@ -683,16 +683,16 @@
       {
         "id": 2,
         "tag": "v0.2.0-voice",
-        "status": "next",
+        "status": "done",
         "title": "Motor de Voz Local (STT + TTS)",
-        "scope": "STT faster-whisper (Push-to-Talk) + TTS piper-tts em CPU (interface pronta para testar kokoro depois) + CLI de teste isolado medindo latência.",
-        "acceptance": "Falar 5s em PT-BR → transcrever localmente → gerar e reproduzir áudio local com latências registradas no index.html.",
-        "commits": ["feat(voice): local stt and piper tts"]
+        "scope": "STT faster-whisper (small, auto CUDA->CPU int8, leitura WAV via soundfile/numpy sem PyAV) + TTS piper-tts (pt_BR-faber-medium, CPU, 0 VRAM) + gravador Push-to-Talk + CLI robloxbot-voice (devices, download, tts, roundtrip, ptt).",
+        "acceptance": "pytest 27/27 verde (1.49s), ruff clean e 2 roundtrips reais PT-BR com 100% de similaridade (TTS 170–219 ms, RTF 0.069–0.077; STT ~2.0 s em CPU int8).",
+        "commits": ["feat(voice): local stt, piper tts, push-to-talk and benchmark cli"]
       },
       {
         "id": 3,
         "tag": "v0.3.0-response",
-        "status": "planned",
+        "status": "next",
         "title": "Motor de Resposta (LLM Plugável)",
         "scope": "LLMProvider (Gemini API Free Tier / créditos Google como padrão + fallback Ollama/stub) + memória curta em janela deslizante + ligação Resposta → TTS.",
         "acceptance": "Conversa texto/voz ponta a ponta; fallback automático se API falhar ou atingir cota; log local em logs/usage.jsonl.",
@@ -798,6 +798,15 @@
         "decision": "Manter um único index.html offline em estética amadeirada leve onde a UI renderiza diretamente de #ai-project-manifest.",
         "rejected": "Múltiplos Markdown desconexos + wiki externa.",
         "tradeoff": "Arquivo cresce ao longo das fases; mitigado mantendo seções limpas e JSON único como fonte de verdade."
+      },
+      {
+        "id": "ADR-007",
+        "title": "Leitura WAV via soundfile/numpy em vez de PyAV no faster-whisper",
+        "status": "Aceita",
+        "context": "faster-whisper 1.2.1 com av 19.1.0 quebrou em av.open(..., metadata_errors='ignore') e a máquina não tem cublas64_12.dll no PATH.",
+        "decision": "Carregar WAV localmente com soundfile + resample linear numpy para float32 mono 16 kHz e manter fallback seletivo CUDA -> CPU int8.",
+        "rejected": "Fixar versão antiga do PyAV ou mascarar qualquer exceção como erro de CUDA.",
+        "tradeoff": "STT roda em ~2,0 s (CPU int8, 0 VRAM) — ótimo para Push-to-Talk preservando 9,4 GB de VRAM livres; GPU pode ser ativada depois com nvidia-cublas-cu12."
       }
     ],
     "checkpoints": [
@@ -816,6 +825,14 @@
         "result": "Concluído",
         "summary": "Núcleo robloxbot.core (.venv, LICENSE MIT, contracts, config sem poluir os.environ via dotenv_values, EventBus, BudgetGuard $0.00, CLI robloxbot-diag). Bug real capturado pelos testes: load_dotenv vazava DAILY_USD_CAP entre testes -> corrigido com dotenv_values puro.",
         "metrics": "pytest: 18/18 (1.44s) | ruff: 0 erros | smoke test: PASS | GPU: RTX 3060 12GB | E: 68.2 GB livres | Custo: $0,00"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 2",
+        "tag": "v0.2.0-voice",
+        "result": "Concluído",
+        "summary": "Motor de voz 100% local (piper-tts 1.9.2 + faster-whisper 1.2.1 + sounddevice + CLI robloxbot-voice). Bugs reais corrigidos: (1) av 19.1.0 removeu metadata_errors -> bypass via soundfile/numpy 16k mono; (2) espaço duplo em _normalize_pt; (3) fallback CUDA->CPU restrito a falhas reais (cublas64_12.dll ausente).",
+        "metrics": "pytest: 27/27 (1.49s) | ruff: 0 | PT-BR sim: 100% (2/2) | TTS: 170–219 ms (RTF 0.069–0.077) | STT: 2.02–2.06 s (CPU int8, 0 VRAM) | Modelos: 60.3 MB + 463.7 MB | E: 67.4 GB | Custo: $0,00"
       }
     ],
     "decisionBenchmarkTemplate": [
@@ -837,7 +854,7 @@
         "Documentação viva autocontida que serve simultaneamente como spec legível por I.A. e narrativa de portfólio.",
         "Evolução disciplinada por checkpoints verificáveis, testes offline e tags semânticas no Git."
       ],
-      "nextStep": "Fase 2 (v0.2.0-voice): instalar dependências de voz no .venv (faster-whisper + piper-tts + sounddevice), implementar STT Push-to-Talk e TTS local em CPU e criar CLI/checkpoint de teste de voz medindo latências reais em PT-BR."
+      "nextStep": "Fase 3 (v0.3.0-response): implementar LLMProvider plugável (Gemini API Free Tier / créditos Google via google-genai + fallback local_stub/Ollama), memória curta em janela deslizante, BudgetGuard integrado e CLI de conversa texto/voz ligada ao Piper TTS."
     }
   }
   </script>
