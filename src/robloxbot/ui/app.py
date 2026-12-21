@@ -16,6 +16,7 @@ from typing import Any
 from robloxbot import __version__
 from robloxbot.core.config import load_settings, resolve_project_root
 from robloxbot.core.diagnostics import collect_diagnostics
+from robloxbot.engines.response.router import ResponseEngine
 from robloxbot.engines.voice.audio_io import (
     AudioDeviceInfo,
     PushToTalkRecorder,
@@ -67,6 +68,8 @@ class RobloxBotTesterApp:
             model_size=self.settings.voice.stt.model_size,
             device=self.settings.voice.stt.device,
         )
+        self._response = ResponseEngine(self.settings)
+        self._chat_ptt_active = False
         self._input_devices: list[AudioDeviceInfo] = []
         self._last_wav: Path | None = None
         self._last_diag: dict[str, Any] | None = None
@@ -213,11 +216,14 @@ class RobloxBotTesterApp:
         self.notebook = ttk.Notebook(container)
         self.notebook.pack(fill="both", expand=True)
 
+        self.chat_tab = ttk.Frame(self.notebook, padding=6)
         self.voice_tab = ttk.Frame(self.notebook, padding=6)
         self.diag_tab = ttk.Frame(self.notebook, padding=6)
+        self.notebook.add(self.chat_tab, text="Conversa Dinâmica (Fase 3)")
         self.notebook.add(self.voice_tab, text="Voz Local (Fase 2)")
         self.notebook.add(self.diag_tab, text="Diagnóstico & Segurança (Fase 1)")
 
+        self._build_chat_tab()
         self._build_voice_tab()
         self._build_diag_tab()
 
@@ -243,6 +249,239 @@ class RobloxBotTesterApp:
             fg=PALETTE["muted"],
             font=("Segoe UI", 9),
         ).pack(side="right")
+
+    def _build_chat_tab(self) -> None:
+        cfg_card = ttk.Frame(self.chat_tab, style="Card.TFrame", padding=12)
+        cfg_card.pack(fill="x", pady=(4, 8))
+        ttk.Label(
+            cfg_card,
+            text="Provedor LLM (Streaming frase-a-frase -> Piper TTFA)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+
+        row = ttk.Frame(cfg_card, style="Card.TFrame")
+        row.pack(fill="x", pady=(8, 4))
+        ttk.Label(row, text="Provedor:", style="Card.TLabel").pack(side="left")
+        self.chat_provider_var = tk.StringVar(value=self.settings.response.provider)
+        prov_combo = ttk.Combobox(
+            row,
+            textvariable=self.chat_provider_var,
+            values=["gemini", "colab", "local_stub"],
+            state="readonly",
+            width=12,
+        )
+        prov_combo.pack(side="left", padx=(6, 12))
+        prov_combo.bind("<<ComboboxSelected>>", self._on_chat_provider_changed)
+
+        self.chat_tts_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            row,
+            text="Falar resposta em streaming (Piper)",
+            variable=self.chat_tts_var,
+            style="Card.TCheckbutton",
+        ).pack(side="left")
+
+        self.chat_turns_var = tk.StringVar(
+            value=f"Memória: 0 / {self.settings.response.short_memory_turns} turnos"
+        )
+        ttk.Label(row, textvariable=self.chat_turns_var, style="Muted.TLabel").pack(
+            side="right", padx=(8, 0)
+        )
+        ttk.Button(
+            row, text="Limpar Memória", style="Soft.TButton", command=self._clear_chat_memory
+        ).pack(side="right")
+
+        key_status = "presente" if self.settings.has_gemini_api_key() else "ausente (.env)"
+        cloud_status = "ON" if self.settings.cloud.enabled else "OFF"
+        ttk.Label(
+            cfg_card,
+            text=(
+                f"GEMINI_KEY: {key_status} · Modelo: {self.settings.response.model} "
+                f"· Colab (Llama 3.2 3B): {cloud_status} · Fallback automático: local_stub"
+            ),
+            style="Muted.TLabel",
+        ).pack(anchor="w")
+
+        # Área da conversa
+        conv_card = ttk.Frame(self.chat_tab, style="Card.TFrame", padding=12)
+        conv_card.pack(fill="both", expand=True, pady=(0, 8))
+        self.chat_box = scrolledtext.ScrolledText(
+            conv_card,
+            height=13,
+            bg="#231912",
+            fg="#f0e4d4",
+            font=("Consolas", 9),
+            relief="flat",
+            wrap="word",
+        )
+        self.chat_box.pack(fill="both", expand=True)
+        self.chat_box.insert(
+            "end",
+            "Pronto! Digite abaixo ou use 'Falar (PTT)' para conversar em streaming.\n"
+            "Sem GEMINI_API_KEY ou Colab ligado, ocorre fallback seguro para local_stub.\n\n",
+        )
+
+        # Barra de envio
+        in_card = ttk.Frame(self.chat_tab, style="Card.TFrame", padding=10)
+        in_card.pack(fill="x")
+        self.chat_input_var = tk.StringVar()
+        self.chat_entry = ttk.Entry(
+            in_card, textvariable=self.chat_input_var, font=("Segoe UI", 10)
+        )
+        self.chat_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.chat_entry.bind("<Return>", lambda _e: self._send_chat_text())
+
+        self.btn_chat_send = ttk.Button(
+            in_card,
+            text="Enviar",
+            style="Primary.TButton",
+            command=self._send_chat_text,
+        )
+        self.btn_chat_send.pack(side="left", padx=(0, 6))
+        self.btn_chat_ptt = ttk.Button(
+            in_card,
+            text="● Falar (PTT)",
+            style="Record.TButton",
+            command=self._toggle_chat_ptt,
+        )
+        self.btn_chat_ptt.pack(side="left")
+
+        self.chat_metrics_var = tk.StringVar(
+            value="Métricas: aguardando primeira mensagem..."
+        )
+        ttk.Label(
+            self.chat_tab,
+            textvariable=self.chat_metrics_var,
+            style="TLabel",
+            font=("Consolas", 9),
+        ).pack(anchor="w", pady=(6, 0))
+
+    def _on_chat_provider_changed(self, _event: Any = None) -> None:
+        prov = self.chat_provider_var.get()
+        self._response.set_provider(prov)
+        self.chat_box.insert("end", f"[sistema] Provedor alterado para: {prov}\n")
+        self.chat_box.see("end")
+
+    def _clear_chat_memory(self) -> None:
+        self._response.memory.clear()
+        self.chat_turns_var.set(
+            f"Memória: 0 / {self.settings.response.short_memory_turns} turnos"
+        )
+        self.chat_box.insert("end", "[sistema] Memória curta limpa.\n")
+        self.chat_box.see("end")
+
+    def _send_chat_text(self) -> None:
+        if self._busy or self._recorder.is_recording:
+            return
+        text = self.chat_input_var.get().strip()
+        if not text:
+            return
+        self.chat_input_var.set("")
+        self._run_chat_pipeline(text, stt_ms=0.0)
+
+    def _toggle_chat_ptt(self) -> None:
+        if self._recorder.is_recording and self._chat_ptt_active:
+            wav_in = self.tmp_dir / "gui_chat_ptt.wav"
+            try:
+                self._recorder.stop(wav_in)
+            except Exception as exc:
+                self._chat_ptt_active = False
+                self.btn_chat_ptt.configure(text="● Falar (PTT)")
+                self._set_busy(False)
+                self._set_status("Erro de áudio", "err")
+                self._events.put(("chat_line", f"[erro] {exc}\n"))
+                return
+
+            self._chat_ptt_active = False
+            self.btn_chat_ptt.configure(text="● Falar (PTT)")
+            self._set_busy(True)
+            self._set_status("Transcrevendo...", "busy")
+
+            def worker() -> None:
+                try:
+                    trans = self._stt.transcribe(wav_in, language="pt")
+                    if not trans.text.strip():
+                        self._events.put(("chat_line", "[sistema] Nenhuma fala detectada.\n"))
+                        self._events.put(("done", "Pronto"))
+                        return
+                    self._events.put(("chat_run", (trans.text, trans.latency_ms)))
+                except Exception as exc:
+                    self._events.put(("error", f"Falha STT no chat: {exc}"))
+
+            threading.Thread(target=worker, daemon=True).start()
+            return
+
+        if self._busy or self._recorder.is_recording:
+            return
+        try:
+            self._recorder = PushToTalkRecorder(device=self._selected_mic_index())
+            self._recorder.start()
+            self._chat_ptt_active = True
+            self.btn_chat_ptt.configure(text="■ Parar")
+            self.btn_chat_send.configure(state="disabled")
+            self._set_status("Gravando (Chat)...", "rec")
+        except Exception as exc:
+            self._set_status("Erro de mic", "err")
+            self.chat_box.insert("end", f"[erro mic] {exc}\n")
+
+    def _run_chat_pipeline(self, user_text: str, *, stt_ms: float) -> None:
+        self._set_busy(True)
+        self._set_status("Respondendo...", "busy")
+        self.chat_box.insert("end", f"Você: {user_text}\nBot: ")
+        self.chat_box.see("end")
+        speak = self.chat_tts_var.get()
+
+        def worker() -> None:
+            first_ttfa: list[float] = []
+
+            def on_delta(chunk: str) -> None:
+                self._events.put(("chat_delta", chunk))
+
+            def on_sentence(sentence: str) -> None:
+                if not speak:
+                    return
+                try:
+                    sr = self._tts.stream_play(sentence)
+                    if not first_ttfa:
+                        first_ttfa.append(sr.ttfa_ms)
+                except Exception as exc:
+                    self._events.put(("chat_line", f"\n[erro TTS] {exc}"))
+
+            try:
+                res = self._response.respond_stream(
+                    user_text,
+                    on_delta=on_delta,
+                    on_sentence=on_sentence,
+                )
+                self._events.put(("chat_line", "\n"))
+                if res.used_fallback:
+                    self._events.put(
+                        ("chat_line", f"  ↳ fallback ativo ({res.fallback_reason})\n")
+                    )
+                self._events.put(("chat_line", "\n"))
+                ttfa_str = f"{first_ttfa[0]:.0f} ms" if first_ttfa else "off"
+                self._events.put(
+                    (
+                        "chat_metrics",
+                        f"Métricas [{res.provider}/{res.model}]: STT={stt_ms:.0f} ms | "
+                        f"TTFT={res.ttft_ms:.0f} ms | TTS TTFA={ttfa_str} | "
+                        f"Total={res.latency_ms:.0f} ms | tok={res.tokens_in}->{res.tokens_out} | "
+                        f"${res.estimated_usd:.4f}",
+                    )
+                )
+                self._events.put(
+                    (
+                        "chat_turns",
+                        f"Memória: {self._response.memory.turns} / "
+                        f"{self.settings.response.short_memory_turns} turnos",
+                    )
+                )
+                self._events.put(("done", "Pronto"))
+            except Exception as exc:
+                self._events.put(("chat_line", f"\n[erro] {exc}\n"))
+                self._events.put(("error", f"Falha no chat: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _build_voice_tab(self) -> None:
         # Card 1: Push-to-Talk (microfone real)
@@ -449,8 +688,10 @@ class RobloxBotTesterApp:
         self.btn_roundtrip.configure(state=state)
         self.btn_diag.configure(state=state)
         self.btn_warmup.configure(state=state)
+        self.btn_chat_send.configure(state=state)
         if not self._recorder.is_recording:
             self.ptt_btn.configure(state=state)
+            self.btn_chat_ptt.configure(state=state)
 
     def _on_stt_config_changed(self, _event: Any = None) -> None:
         model = self.model_var.get()
@@ -719,6 +960,19 @@ class RobloxBotTesterApp:
                 break
             if kind == "log":
                 self._append_log(str(payload))
+            elif kind == "chat_delta":
+                self.chat_box.insert("end", str(payload))
+                self.chat_box.see("end")
+            elif kind == "chat_line":
+                self.chat_box.insert("end", str(payload))
+                self.chat_box.see("end")
+            elif kind == "chat_metrics":
+                self.chat_metrics_var.set(str(payload))
+            elif kind == "chat_turns":
+                self.chat_turns_var.set(str(payload))
+            elif kind == "chat_run":
+                txt, stt_ms = payload
+                self._run_chat_pipeline(txt, stt_ms=stt_ms)
             elif kind == "wav":
                 self._last_wav = Path(payload)
                 self.btn_replay.configure(state="normal")
@@ -750,7 +1004,7 @@ def main(argv: list[str] | None = None) -> int:
     app = RobloxBotTesterApp(root, autoload_devices=not args.smoke_test)
     if args.smoke_test:
         root.update_idletasks()
-        assert app.notebook.index("end") == 2
+        assert app.notebook.index("end") == 3
         root.destroy()
         print("GUI_SMOKE_OK")
         return 0
