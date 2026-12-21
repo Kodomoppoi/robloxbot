@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roblox Autonomous Bot — Documentação Viva &amp; Portfólio</title>
+  <meta name="description" content="Documentação viva em arquivo único (humanos, I.A. e futuro portfólio) do projeto Roblox Autonomous Bot: custo extra $0,00, local-first + ecossistema Google." />
+  <style>
+    /* ============================================================
+       TEMA AMADEIRADO, MARROM E LEVE (100% OFFLINE / ZERO CDN)
+       Modo padrão: Freijó & Linho | Modo opcional: Nogueira Escura
+       ============================================================ */
+    :root {
+      --bg: #f6f0e7;
+      --bg-grain: rgba(138, 83, 42, 0.035);
+      --surface: #fbf7f1;
+      --surface-alt: #efe6d8;
+      --surface-wood: #e7d9c6;
+      --border: #d7c3aa;
+      --border-strong: #b99976;
+      --text: #2b1e14;
+      --text-muted: #674e3a;
+      --text-soft: #856b56;
+      --accent: #8a532a;
+      --accent-hover: #6e3f1d;
+      --accent-soft: #ead9c5;
+      --amber: #a87442;
+      --moss: #4d6340;
+      --moss-soft: #e2e9dc;
+      --clay: #9e4736;
+      --clay-soft: #f2dfd9;
+      --shadow: 0 2px 10px rgba(43, 30, 20, 0.06);
+      --shadow-md: 0 8px 24px rgba(43, 30, 20, 0.09);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #1c140e;
+      --bg-grain: rgba(214, 173, 127, 0.03);
+      --surface: #251b14;
+      --surface-alt: #2f2219;
+      --surface-wood: #3a2a1e;
+      --border: #4e3828;
+      --border-strong: #73543b;
+      --text: #f3e8da;
+      --text-muted: #cbb49b;
+      --text-soft: #a48a70;
+      --accent: #d3965f;
+      --accent-hover: #e2ac78;
+      --accent-soft: #432e1e;
+      --amber: #c98d56;
+      --moss: #8fb27a;
+      --moss-soft: #263320;
+      --clay: #dc826f;
+      --clay-soft: #3a221d;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      color: var(--text);
+      line-height: 1.6;
+      background-color: var(--bg);
+      /* Veio de madeira extremamente leve e orgânico em CSS puro */
+      background-image:
+        repeating-linear-gradient(
+          92deg,
+          transparent 0px,
+          transparent 26px,
+          var(--bg-grain) 26px,
+          var(--bg-grain) 28px,
+          transparent 28px,
+          transparent 74px
+        ),
+        radial-gradient(circle at 12% 0%, rgba(168, 116, 66, 0.09), transparent 45%),
+        radial-gradient(circle at 88% 12%, rgba(138, 83, 42, 0.07), transparent 40%);
+      min-height: 100vh;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    code, pre { font-family: var(--font-mono); }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* ---------------- TOPO ---------------- */
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 1.08rem;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, #9a6034, #63391b);
+      border: 1px solid #532f16;
+      display: grid;
+      place-items: center;
+      color: #fdf6ec;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ---------------- BOTÕES ---------------- */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+    .btn:hover { background: var(--surface-alt); border-color: var(--accent); }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fbf7f1;
+      border-color: var(--accent);
+    }
+    html[data-theme="dark"] .btn-primary { color: #1c140e; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    /* ---------------- HERO ---------------- */
+    .hero {
+      padding: 36px 0 22px;
+    }
+
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .hero-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .hero h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.7rem, 3vw, 2.35rem);
+      line-height: 1.18;
+      margin: 0 0 10px;
+      letter-spacing: -0.015em;
+    }
+
+    .hero p {
+      margin: 0 0 16px;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+      max-width: 62ch;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .badge.ok { background: var(--moss-soft); border-color: color-mix(in srgb, var(--moss) 40%, transparent); color: var(--moss); }
+    .badge.wood { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
+    .badge.warn { background: var(--clay-soft); border-color: color-mix(in srgb, var(--clay) 35%, transparent); color: var(--clay); }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 0.74rem; color: var(--text-soft); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-family: var(--font-serif); font-size: 1.25rem; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .stat-sub { font-size: 0.76rem; color: var(--text-muted); }
+
+    /* ---------------- PROGRESSO GERAL ---------------- */
+    .progress-strip {
+      margin-top: 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .progress-track {
+      flex: 1;
+      min-width: 180px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-wood);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--moss));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* ---------------- ABAS DE NAVEGAÇÃO ---------------- */
+    nav.tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 14px 0 8px;
+      scrollbar-width: thin;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: var(--surface-alt); color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fbf7f1;
+    }
+    html[data-theme="dark"] .tab-btn.active { color: #1c140e; }
+
+    /* ---------------- SEÇÕES & CARDS ---------------- */
+    main { padding: 10px 0 56px; }
+    .panel { display: none; animation: fadeIn 0.2s ease; }
+    .panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 18px 0 12px;
+    }
+    .section-head h2 {
+      font-family: var(--font-serif);
+      font-size: 1.45rem;
+      margin: 0;
+    }
+    .section-head p { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+
+    .card h3 {
+      font-family: var(--font-serif);
+      font-size: 1.08rem;
+      margin: 0 0 8px;
+    }
+
+    /* ---------------- SVG ARQUITETURA ---------------- */
+    .svg-wrap {
+      background: #f5ede2;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      overflow-x: auto;
+    }
+    .svg-wrap svg { width: 100%; min-width: 780px; height: auto; display: block; }
+
+    /* ---------------- FILTROS & ROADMAP ---------------- */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .filter-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .search-input {
+      margin-left: auto;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.85rem;
+      min-width: 210px;
+    }
+
+    .phase-list { display: grid; gap: 12px; }
+    .phase-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .phase-card.done { border-left-color: var(--moss); }
+    .phase-card.next { border-left-color: var(--accent); }
+    .phase-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .phase-title { font-family: var(--font-serif); font-size: 1.06rem; font-weight: 700; }
+    .phase-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tag-pill {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .phase-body { color: var(--text-muted); font-size: 0.9rem; margin: 6px 0; }
+    .phase-check {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px dashed var(--border-strong);
+      font-size: 0.84rem;
+    }
+
+    /* ---------------- ADRs ---------------- */
+    details.adr-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    details.adr-card summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 700;
+      font-family: var(--font-serif);
+      font-size: 1.02rem;
+    }
+    details.adr-card summary::-webkit-details-marker { display: none; }
+    .adr-id {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 8px;
+    }
+    .adr-grid {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      font-size: 0.89rem;
+    }
+    .adr-label { font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-soft); font-weight: 700; margin-bottom: 3px; }
+
+    /* ---------------- TABELAS ---------------- */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th {
+      background: var(--surface-alt);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* ---------------- BARRA DE VRAM ---------------- */
+    .vram-bar {
+      display: flex;
+      height: 28px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      margin: 10px 0 8px;
+      background: var(--surface-alt);
+    }
+    .vram-seg {
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fbf7f1;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .vram-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    /* ---------------- MANIFESTO I.A. ---------------- */
+    pre.manifest-view {
+      background: #231912;
+      color: #f0e4d4;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      overflow: auto;
+      max-height: 520px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      margin: 10px 0 0;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--text);
+      color: var(--surface);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ---------------- LISTAS ---------------- */
+    ul.clean { margin: 6px 0 0; padding-left: 18px; color: var(--text-muted); font-size: 0.9rem; }
+    ul.clean li { margin-bottom: 5px; }
+
+    /* ---------------- FOOTER ---------------- */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 32px;
+      color: var(--text-soft);
+      font-size: 0.82rem;
+    }
+
+    /* ---------------- RESPONSIVO ---------------- */
+    @media (max-width: 860px) {
+      .hero-card, .grid-2, .grid-3, .adr-grid { grid-template-columns: 1fr; }
+      .search-input { margin-left: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       SINGLE SOURCE OF TRUTH (PARA I.A. E RENDERIZAÇÃO DA PÁGINA)
+       Toda atualização de fase/ADR/benchmark nasce neste bloco JSON.
+       ============================================================ -->
+  <script type="application/json" id="ai-project-manifest">
+  {
+    "schemaVersion": "1.0.0",
+    "project": {
+      "name": "Roblox Autonomous Bot",
+      "slug": "robloxbot",
+      "language": "pt-BR",
+      "updatedAt": "2026-12-20",
+      "currentPhase": 0,
+      "currentTag": "v0.0.1-docs",
+      "repoVisibility": "public",
+      "extraCostUsd": 0.0,
+      "goal": "Construir um bot autônomo modular para Roblox (NPC R15 em experiência própria no Roblox Studio) evoluindo em checkpoints pequenos e testáveis, usando apenas execução local, modelos open-weight e o ecossistema Google — com custo extra $0,00.",
+      "principles": [
+        "Custo extra estritamente $0,00 (local-first + free tier / créditos já inclusos na assinatura Google).",
+        "Zero serviços de terceiros desnecessários (sem Jev pago, sem OpenAI, sem ElevenLabs, sem edge-tts no fluxo padrão).",
+        "Contratos tipados (Pydantic) + EventBus assíncrono desacoplando cada motor.",
+        "System 1 (decisão rápida) em CPU para não disputar VRAM com o Roblox Studio.",
+        "Voz 100% local (faster-whisper Push-to-Talk + piper-tts em CPU).",
+        "Interface desktop leve em tkinter (empacotada em .exe via PyInstaller na Fase 8).",
+        "Documentação viva única (index.html) servindo humanos, I.A. e futuro portfólio.",
+        "GitHub público: commits semânticos por sub-etapa, tag Git por fase e bloqueio estrito de segredos/áudios/modelos."
+      ],
+      "outOfScopeV1": [
+        "Andar sozinho / patrulha / PathfindingService",
+        "Seguir jogador ou navegar até objetos por comando",
+        "Memória persistente entre sessões (SQLite / vetorial)",
+        "Escuta contínua (VAD) substituindo Push-to-Talk",
+        "Injeção de áudio via cabo virtual (VB-Cable) para Voice Chat"
+      ]
+    },
+    "hardware": {
+      "cpu": "Intel Core i5-10400F (6C / 12T)",
+      "ramGb": 15.9,
+      "gpu": "NVIDIA GeForce RTX 3060 (12 GB VRAM)",
+      "driver": "610.88 / CUDA UMD 13.3",
+      "diskFreeE_Gb": 68.4,
+      "diskFreeC_Gb": 57.8,
+      "python": "3.12.4",
+      "node": "v22.15.0",
+      "git": "2.45.2",
+      "ffmpeg": "8.1.1",
+      "robloxStudio": "Instalado (version-fee454b8e2094ba9)",
+      "audioEndpoints": ["HDMI (NVIDIA High Definition Audio)", "Microfone (WO Mic Device)"],
+      "vramBudget": [
+        { "label": "Roblox Studio", "gb": 2.5, "color": "#8a532a" },
+        { "label": "faster-whisper (small)", "gb": 1.8, "color": "#b07d4f" },
+        { "label": "Folga segura / SO", "gb": 7.7, "color": "#556b47" }
+      ]
+    },
+    "stack": [
+      { "layer": "STT (Ouvir)", "default": "faster-whisper local (Push-to-Talk)", "optional": "Colab GPU em lote", "vram": "~1.5–2 GB (ou CPU)", "cost": "$0,00", "thirdParty": false },
+      { "layer": "Decisão (System 1)", "default": "RuleEngine local + benchmark Laya vs GLiNER2.5-Decide (CPU)", "optional": "Clef-Flash 9B no Colab", "vram": "0 GB (CPU)", "cost": "$0,00", "thirdParty": false },
+      { "layer": "Resposta (System 2)", "default": "Gemini API Free Tier / créditos Google (google-genai)", "optional": "Ollama local ou open-model no Colab", "vram": "0 GB (Google)", "cost": "$0,00 extra", "thirdParty": false },
+      { "layer": "TTS (Falar)", "default": "piper-tts local (CPU)", "optional": "kokoro local (teste PT-BR)", "vram": "0 GB (CPU)", "cost": "$0,00", "thirdParty": false },
+      { "layer": "UI / Executável", "default": "tkinter + hotkey global (pynput)", "optional": "PyInstaller (.exe Fase 8)", "vram": "0 GB", "cost": "$0,00", "thirdParty": false },
+      { "layer": "Ponte Roblox", "default": "FastAPI (127.0.0.1:8787) + Luau (NPC R15)", "optional": "—", "vram": "Roblox Studio", "cost": "$0,00", "thirdParty": false }
+    ],
+    "pricingReferenceDec2026": [
+      { "option": "Execução Local (RTX 3060 + CPU)", "price": "$0,00", "notes": "faster-whisper, piper-tts, RuleEngine, Laya/GLiNER" },
+      { "option": "Gemini API Free Tier (AI Studio)", "price": "$0,00", "notes": "Sem cartão; cotas por projeto (reset 00h PT); prompts podem treinar modelos fora EEA/UK/CH" },
+      { "option": "Google AI Pro (~$19,99/mês)", "price": "$10/mês em créditos API", "notes": "Créditos acumuláveis (validade 12 meses); sem custo extra se já assinado" },
+      { "option": "Gemini 3.1 Flash-Lite (referência paga)", "price": "$0,25 in / $1,50 out por 1M tok", "notes": "10.000 turnos curtos (~500 in + 150 out) ≈ $3,50" },
+      { "option": "Google Colab (Pro / PAYG)", "price": "$9,99 por 100 CUs", "notes": "T4 ~1,0–1,2 CU/h; L4 ~1,5–1,6 CU/h; usar só sob demanda p/ abater VRAM" },
+      { "option": "Jev (TypeSafe AI) — DESCARTADO", "price": "$0,042 / 1M in ($0 out)", "notes": "Sem free tier + serviço de terceiro → fora da restrição do projeto" },
+      { "option": "edge-tts (Microsoft) — DESCARTADO", "price": "$0,00 (não oficial)", "notes": "Terceiro sem garantia de estabilidade → substituído por piper-tts local" }
+    ],
+    "contracts": {
+      "VoiceInput": ["id", "timestamp", "source (mic|text)", "text", "language", "stt_latency_ms"],
+      "DecisionResult": ["input_id", "engine", "intent", "emotion", "gesture", "route (cache|llm|ignore)", "confidence", "latency_ms"],
+      "ReactionState": ["mood", "intensity (0..1)", "cooldown_until", "changed_at"],
+      "BotReply": ["input_id", "text", "emotion", "gesture", "provider", "model", "llm_latency_ms", "tts_latency_ms", "estimated_usd"],
+      "NpcPacket": ["seq", "speech_text", "emotion", "gesture", "duration_sec", "timestamp"]
+    },
+    "phases": [
+      {
+        "id": 0,
+        "tag": "v0.0.1-docs",
+        "status": "done",
+        "title": "Docs Viva & Fundação do Repositório",
+        "scope": "index.html amadeirado autocontido (humano + manifesto JSON I.A. + portfólio), README.md, .gitignore blindado para repo público, .env.example e git init.",
+        "acceptance": "index.html abre offline sem erros de console; JSON #ai-project-manifest válido; git check-ignore bloqueia .env, áudios, logs, modelos e executáveis.",
+        "commits": ["docs: bootstrap living index.html and repo guardrails"]
+      },
+      {
+        "id": 1,
+        "tag": "v0.1.0-core",
+        "status": "next",
+        "title": "Core, Contratos & Trava de Custo",
+        "scope": ".venv isolado, pyproject.toml, config.py, contracts.py (Pydantic), event_bus.py, budget_guard.py (teto $0.00 extra), settings.example.yaml e personas/default.yaml.",
+        "acceptance": "pytest verde validando schemas, pub/sub do EventBus e hard-stop do budget_guard acima de DAILY_USD_CAP=0.00.",
+        "commits": ["feat(core): contracts, event bus and budget guard"]
+      },
+      {
+        "id": 2,
+        "tag": "v0.2.0-voice",
+        "status": "planned",
+        "title": "Motor de Voz Local (STT + TTS)",
+        "scope": "STT faster-whisper (Push-to-Talk) + TTS piper-tts em CPU (interface pronta para testar kokoro depois) + CLI de teste isolado medindo latência.",
+        "acceptance": "Falar 5s em PT-BR → transcrever localmente → gerar e reproduzir áudio local com latências registradas no index.html.",
+        "commits": ["feat(voice): local stt and piper tts"]
+      },
+      {
+        "id": 3,
+        "tag": "v0.3.0-response",
+        "status": "planned",
+        "title": "Motor de Resposta (LLM Plugável)",
+        "scope": "LLMProvider (Gemini API Free Tier / créditos Google como padrão + fallback Ollama/stub) + memória curta em janela deslizante + ligação Resposta → TTS.",
+        "acceptance": "Conversa texto/voz ponta a ponta; fallback automático se API falhar ou atingir cota; log local em logs/usage.jsonl.",
+        "commits": ["feat(response): llm router and short memory"]
+      },
+      {
+        "id": 4,
+        "tag": "v0.4.0-decision",
+        "status": "planned",
+        "title": "Decisão Rápida (System 1) & Benchmark PT-BR",
+        "scope": "Interface DecisionEngine + RuleEngine (< 1 ms) + suite benchmarks/decision_ptbr.py comparando Laya vs GLiNER2.5-Decide em CPU (0 VRAM).",
+        "acceptance": "Tabela real de acurácia, latência e RAM publicada no index.html definindo o motor padrão.",
+        "commits": ["feat(decision): rule engine and open-model benchmark"]
+      },
+      {
+        "id": 5,
+        "tag": "v0.5.0-behavior",
+        "status": "planned",
+        "title": "Personalidade & Motor de Reações",
+        "scope": "Carregador persona.yaml (PT-BR, amigável/bem-humorado) + máquina de estados emocional (idle, curious, happy, surprised, annoyed, thinking), gatilhos, cooldowns e decaimento.",
+        "acceptance": "Mesmo input produz respostas distintas ao trocar persona.yaml; testes determinísticos de transição e cooldown verdes.",
+        "commits": ["feat(behavior): personality and reaction engine"]
+      },
+      {
+        "id": 6,
+        "tag": "v0.6.0-roblox",
+        "status": "planned",
+        "title": "Ponte Roblox Studio (NPC R15) & GUI Desktop",
+        "scope": "FastAPI local (127.0.0.1:8787) + scripts Luau (Baseplate + NPC R15: balão de fala, expressões/animações) + GUI desktop tkinter (Push-to-Talk, hotkey global, painel live).",
+        "acceptance": "Falar no microfone com Roblox Studio em foco → reação imediata pré-LLM → voz piper no PC + balão e animação sincronizados no NPC R15.",
+        "commits": ["feat(roblox): fastapi bridge, r15 npc and desktop gui"]
+      },
+      {
+        "id": 7,
+        "tag": "v0.7.0-cloud",
+        "status": "planned",
+        "title": "Worker Opcional Google Colab",
+        "scope": "Notebook cloud/colab_worker.ipynb + adaptador HTTP opcional para abater VRAM em experimentos pesados (Qwen 9B / Clef-Flash 9B / kokoro), desligado por padrão.",
+        "acceptance": "Teste sob demanda com desligamento explícito e fallback transparente para local quando CLOUD_ENABLED=false.",
+        "commits": ["feat(cloud): optional colab gpu worker"]
+      },
+      {
+        "id": 8,
+        "tag": "v1.0.0",
+        "status": "planned",
+        "title": "Executável .exe & Portfólio Final",
+        "scope": "Orquestração final + scripts/build_exe.py (PyInstaller) gerando executável desktop + métricas consolidadas e promoção do index.html para estudo de caso de portfólio.",
+        "acceptance": "Sessão contínua real via .exe + Roblox Studio; latência, VRAM e custo $0,00 registrados com evidências no index.html.",
+        "commits": ["release: v1.0.0 autonomous roblox npc"]
+      }
+    ],
+    "adrs": [
+      {
+        "id": "ADR-001",
+        "title": "NPC em experiência própria no Roblox Studio (Luau + HttpService)",
+        "status": "Aceita",
+        "context": "Bot autônomo precisa testar percepção, voz, emoções e controle de personagem sem violar Termos de Uso.",
+        "decision": "Construir NPC R15 em Baseplate próprio no Roblox Studio conversando com backend Python local via HTTP (127.0.0.1:8787).",
+        "rejected": "Automação externa do cliente Roblox (CV + teclado/mouse), pelo risco de ToS e fragilidade.",
+        "tradeoff": "Restrito a experiências próprias, mas 100% oficial, determinístico e seguro para portfólio."
+      },
+      {
+        "id": "ADR-002",
+        "title": "Custo extra $0,00 e zero serviços de terceiros",
+        "status": "Aceita",
+        "context": "Evitar faturas surpresa, dispersão de contas/chaves e quebra por APIs não oficiais.",
+        "decision": "Adotar somente execução local / open-weight e ecossistema Google (free tier / créditos já inclusos), com budget_guard travado em $0.00.",
+        "rejected": "Jev pago (TypeSafe AI), OpenAI API, ElevenLabs e edge-tts (Microsoft não oficial).",
+        "tradeoff": "Exige benchmark local para escolher bons open-models em PT-BR e aceitar limites de RPM/RPD do free tier."
+      },
+      {
+        "id": "ADR-003",
+        "title": "TTS local (piper-tts) no PC + sincronização visual no Roblox Studio",
+        "status": "Aceita",
+        "context": "HttpService do Roblox não permite reproduzir áudio arbitrário (.wav/.mp3) em tempo real diretamente dentro do jogo.",
+        "decision": "Reproduzir TTS localmente no PC com piper-tts em CPU (0 VRAM, ~50–150 ms) e enviar texto, emoção e gesto sincronizados ao NPC R15.",
+        "rejected": "edge-tts (terceiro não oficial) e tentativa de contornar moderação de áudio do Roblox.",
+        "tradeoff": "Voz sai no PC do host (não nativamente no Voice Chat), mas mantém latência mínima e conformidade total."
+      },
+      {
+        "id": "ADR-004",
+        "title": "Camada System 1 (DecisionEngine) em CPU para preservar VRAM",
+        "status": "Aceita",
+        "context": "RTX 3060 12 GB com Roblox Studio (~2,5 GB) e faster-whisper (~1,8 GB) não suporta dois modelos 9B simultâneos sem spill para RAM.",
+        "decision": "Separar decisões rápidas (emoção, gesto, rota cache vs LLM) em CPU: RuleEngine primeiro + benchmark real Laya vs GLiNER2.5-Decide em PT-BR.",
+        "rejected": "Rodar Clef-Flash 9B + LLM 9B juntos na mesma GPU local.",
+        "tradeoff": "Modelos CPU pequenos têm menor nuance; quando necessário, modelos 9B ficam isolados no Colab opcional."
+      },
+      {
+        "id": "ADR-005",
+        "title": "Push-to-Talk via app desktop leve (tkinter + .exe PyInstaller)",
+        "status": "Aceita",
+        "context": "Com o Roblox Studio em foco, usar apenas terminal atrapalha o teste e VAD contínuo gera falsos positivos.",
+        "decision": "Criar GUI desktop leve em tkinter (zero libs extras) com botão Push-to-Talk, hotkey global configurável e empacotamento .exe na Fase 8.",
+        "rejected": "Electron (pesado), apenas CLI e VAD contínuo no v1.0.",
+        "tradeoff": "Visual simples nativo, mas levíssimo, confiável e fácil de empacotar."
+      },
+      {
+        "id": "ADR-006",
+        "title": "Documentação viva única (index.html) com manifesto JSON embutido",
+        "status": "Aceita",
+        "context": "Projeto precisa guiar humanos, servir de contexto rápido para I.A.s e evoluir para página de portfólio.",
+        "decision": "Manter um único index.html offline em estética amadeirada leve onde a UI renderiza diretamente de #ai-project-manifest.",
+        "rejected": "Múltiplos Markdown desconexos + wiki externa.",
+        "tradeoff": "Arquivo cresce ao longo das fases; mitigado mantendo seções limpas e JSON único como fonte de verdade."
+      }
+    ],
+    "checkpoints": [
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 0",
+        "tag": "v0.0.1-docs",
+        "result": "Concluído",
+        "summary": "Documentação viva amadeirada, README, .gitignore blindado para repo público, .env.example e repositório Git inicializado.",
+        "metrics": "Custo: $0,00 | Erros JSON: 0 | Dependências externas: 0"
+      }
+    ],
+    "decisionBenchmarkTemplate": [
+      { "engine": "RuleEngine (regex/keywords)", "runtime": "CPU (<1 ms)", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
+      { "engine": "Laya (~421M, Apache-2.0)", "runtime": "CPU", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
+      { "engine": "GLiNER2.5-Decide (DeBERTa)", "runtime": "CPU", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" }
+    ],
+    "portfolio": {
+      "headline": "Engenharia de um NPC autônomo modular para Roblox com orçamento zero extra e arquitetura híbrida System 1 / System 2",
+      "problem": "Criar um personagem interativo capaz de ouvir, reagir emocionalmente antes mesmo de terminar de formular a fala, responder com personalidade e sincronizar expressões no Roblox Studio — sem depender de APIs caras ou serviços de terceiros frágeis.",
+      "constraints": [
+        "Orçamento adicional estrito de $0,00.",
+        "Privacidade e autonomia: evitar terceiros desnecessários (uso de modelos open-weight locais + Google).",
+        "Hardware real compartilhado: RTX 3060 12 GB dividindo VRAM com o Roblox Studio.",
+        "Repositório público seguro desde o primeiro commit."
+      ],
+      "highlights": [
+        "Separação System 1 (decisão rápida em CPU) vs System 2 (geração de fala) para reduzir latência percebida.",
+        "Documentação viva autocontida que serve simultaneamente como spec legível por I.A. e narrativa de portfólio.",
+        "Evolução disciplinada por checkpoints verificáveis, testes offline e tags semânticas no Git."
+      ],
+      "nextStep": "Fase 1 (v0.1.0-core): criar ambiente virtual .venv, contratos Pydantic, EventBus assíncrono, budget_guard travado em $0,00 e suíte pytest inicial."
+    }
+  }
+  </script>
+
+  <!-- ==================== TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">RB</span>
+        <span>Roblox Autonomous Bot</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-sm" id="btn-copy-top" type="button" title="Copia o manifesto JSON para colar em outra I.A.">Copiar p/ I.A.</button>
+        <button class="btn btn-sm" id="btn-theme" type="button" aria-label="Alternar tema">Tema: Freijó</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- ==================== HERO ==================== -->
+    <section class="hero">
+      <div class="hero-card">
+        <div>
+          <div class="hero-eyebrow">Documentação Viva · Humanos, I.A. &amp; Portfólio</div>
+          <h1 id="hero-title">Roblox Autonomous Bot</h1>
+          <p id="hero-goal"></p>
+          <div class="badges">
+            <span class="badge ok">Custo Extra: $0,00</span>
+            <span class="badge wood" id="badge-phase">Fase 0 · v0.0.1-docs</span>
+            <span class="badge">Local + Google</span>
+            <span class="badge">GitHub Público</span>
+            <span class="badge">100% Offline</span>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-box">
+            <div class="stat-label">Progresso</div>
+            <div class="stat-value" id="stat-progress">1 / 9</div>
+            <div class="stat-sub">fases concluídas</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Decisões (ADRs)</div>
+            <div class="stat-value" id="stat-adrs">6</div>
+            <div class="stat-sub">documentadas</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">GPU Local</div>
+            <div class="stat-value">RTX 3060</div>
+            <div class="stat-sub">12 GB VRAM</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Próxima Etapa</div>
+            <div class="stat-value" id="stat-next">Fase 1</div>
+            <div class="stat-sub">Core &amp; Contratos</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-strip">
+        <strong style="font-size:0.84rem;">Trilha até v1.0:</strong>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:11%"></div></div>
+        <span style="font-size:0.82rem; color:var(--text-muted);" id="progress-label">11% concluído (Fase 0 de 8)</span>
+      </div>
+    </section>
+
+    <!-- ==================== NAVEGAÇÃO POR ABAS ==================== -->
+    <nav class="tabs" role="tablist" aria-label="Seções da documentação">
+      <button class="tab-btn active" role="tab" data-tab="overview">Visão &amp; Arquitetura</button>
+      <button class="tab-btn" role="tab" data-tab="roadmap">Roadmap (0–8)</button>
+      <button class="tab-btn" role="tab" data-tab="adrs">Decisões (ADRs)</button>
+      <button class="tab-btn" role="tab" data-tab="hardware">Hardware &amp; Custos</button>
+      <button class="tab-btn" role="tab" data-tab="checkpoints">Checkpoints &amp; Benchmarks</button>
+      <button class="tab-btn" role="tab" data-tab="portfolio">Portfólio</button>
+      <button class="tab-btn" role="tab" data-tab="ai-manifest">Manifesto I.A.</button>
+    </nav>
+
+    <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
+    <main>
+      <!-- ---------- ABA 1: VISÃO & ARQUITETURA ---------- -->
+      <section class="panel active" id="tab-overview">
+        <div class="section-head">
+          <h2>Arquitetura Modular (Local-First)</h2>
+          <p>Separação System 1 (decisão rápida em CPU) e System 2 (geração de fala) sobre barramento tipado</p>
+        </div>
+
+        <div class="card">
+          <div class="svg-wrap">
+            <svg viewBox="0 0 980 355" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de arquitetura do Roblox Autonomous Bot">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0,1 L10,5 L0,9 z" fill="#7c4e28"/>
+                </marker>
+                <marker id="arrow-dashed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0,1 L10,5 L0,9 z" fill="#556b47"/>
+                </marker>
+              </defs>
+
+              <!-- Fundo de grupos -->
+              <rect x="14" y="20" width="185" height="235" rx="12" fill="#f3e8d8" stroke="#c7ad8e" stroke-width="1.5"/>
+              <text x="106" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#6e4726" font-family="Segoe UI, sans-serif">APP DESKTOP (GUI / .EXE)</text>
+
+              <rect x="228" y="20" width="510" height="235" rx="12" fill="#f6ede0" stroke="#b99672" stroke-width="1.5"/>
+              <text x="483" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#6e4726" font-family="Segoe UI, sans-serif">BACKEND PYTHON LOCAL (.VENV · EVENTBUS PYDANTIC)</text>
+
+              <rect x="767" y="20" width="198" height="235" rx="12" fill="#efe3d2" stroke="#c7ad8e" stroke-width="1.5"/>
+              <text x="866" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#6e4726" font-family="Segoe UI, sans-serif">ROBLOX STUDIO</text>
+
+              <!-- Nós Desktop -->
+              <rect x="30" y="64" width="153" height="58" rx="9" fill="#fbf7f1" stroke="#8a532a" stroke-width="1.5"/>
+              <text x="106" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">Push-to-Talk</text>
+              <text x="106" y="106" text-anchor="middle" font-size="10" fill="#674e3a" font-family="Consolas, monospace">botão / hotkey global</text>
+
+              <rect x="30" y="140" width="153" height="52" rx="9" fill="#fbf7f1" stroke="#b99672" stroke-width="1.3"/>
+              <text x="106" y="163" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">Texto &amp; Controles</text>
+              <text x="106" y="180" text-anchor="middle" font-size="10" fill="#674e3a" font-family="Consolas, monospace">persona · mute · stop</text>
+
+              <rect x="30" y="206" width="153" height="36" rx="8" fill="#e6d6c1" stroke="#b99672" stroke-width="1.2"/>
+              <text x="106" y="228" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4f3622" font-family="Segoe UI, sans-serif">HUD Live · $0,00 · ms</text>
+
+              <!-- Nós Backend -->
+              <rect x="246" y="64" width="142" height="58" rx="9" fill="#fbf7f1" stroke="#8a532a" stroke-width="1.5"/>
+              <text x="317" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">Motor STT</text>
+              <text x="317" y="106" text-anchor="middle" font-size="10" fill="#674e3a" font-family="Consolas, monospace">faster-whisper</text>
+
+              <rect x="412" y="64" width="152" height="58" rx="9" fill="#ead9c5" stroke="#8a532a" stroke-width="1.8"/>
+              <text x="488" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">DecisionEngine</text>
+              <text x="488" y="103" text-anchor="middle" font-size="9.5" fill="#5e391b" font-family="Consolas, monospace">Rule / Laya / GLiNER</text>
+              <text x="488" y="116" text-anchor="middle" font-size="8.5" fill="#6e4726" font-family="Segoe UI, sans-serif">System 1 · CPU (0 VRAM)</text>
+
+              <rect x="588" y="64" width="134" height="58" rx="9" fill="#fbf7f1" stroke="#556b47" stroke-width="1.5"/>
+              <text x="655" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">Reações</text>
+              <text x="655" y="106" text-anchor="middle" font-size="9.5" fill="#4d6340" font-family="Consolas, monospace">estados + cooldown</text>
+
+              <rect x="246" y="150" width="142" height="60" rx="9" fill="#fbf7f1" stroke="#b99672" stroke-width="1.4"/>
+              <text x="317" y="175" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">Personalidade</text>
+              <text x="317" y="193" text-anchor="middle" font-size="10" fill="#674e3a" font-family="Consolas, monospace">persona.yaml PT-BR</text>
+
+              <rect x="412" y="150" width="152" height="60" rx="9" fill="#fbf7f1" stroke="#8a532a" stroke-width="1.5"/>
+              <text x="488" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">Motor Resposta</text>
+              <text x="488" y="190" text-anchor="middle" font-size="9.5" fill="#674e3a" font-family="Consolas, monospace">Gemini Free / Ollama</text>
+              <text x="488" y="203" text-anchor="middle" font-size="8.5" fill="#6e4726" font-family="Segoe UI, sans-serif">System 2 · memória curta</text>
+
+              <rect x="588" y="150" width="134" height="60" rx="9" fill="#fbf7f1" stroke="#8a532a" stroke-width="1.5"/>
+              <text x="655" y="173" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">Motor TTS</text>
+              <text x="655" y="190" text-anchor="middle" font-size="9.5" fill="#674e3a" font-family="Consolas, monospace">piper-tts (CPU)</text>
+              <text x="655" y="203" text-anchor="middle" font-size="8.5" fill="#6e4726" font-family="Segoe UI, sans-serif">áudio local no PC</text>
+
+              <!-- Barra inferior: Budget Guard + FastAPI + Colab -->
+              <rect x="246" y="274" width="215" height="58" rx="9" fill="#e2e9dc" stroke="#556b47" stroke-width="1.4"/>
+              <text x="353" y="298" text-anchor="middle" font-size="11.5" font-weight="700" fill="#324429" font-family="Segoe UI, sans-serif">Budget Guard ($0,00 cap)</text>
+              <text x="353" y="316" text-anchor="middle" font-size="9.5" fill="#4d6340" font-family="Consolas, monospace">fallback local automático</text>
+
+              <rect x="492" y="274" width="246" height="58" rx="9" fill="#fbf7f1" stroke="#b99672" stroke-width="1.4" stroke-dasharray="6,4"/>
+              <text x="615" y="298" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5e4632" font-family="Segoe UI, sans-serif">Google Colab Worker (OFF)</text>
+              <text x="615" y="316" text-anchor="middle" font-size="9.5" fill="#674e3a" font-family="Consolas, monospace">opcional p/ abater VRAM</text>
+
+              <!-- Nós Roblox -->
+              <rect x="786" y="68" width="160" height="62" rx="9" fill="#fbf7f1" stroke="#8a532a" stroke-width="1.5"/>
+              <text x="866" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">FastAPI Bridge</text>
+              <text x="866" y="112" text-anchor="middle" font-size="10" fill="#674e3a" font-family="Consolas, monospace">127.0.0.1:8787</text>
+
+              <rect x="786" y="156" width="160" height="72" rx="9" fill="#ead9c5" stroke="#8a532a" stroke-width="1.8"/>
+              <text x="866" y="182" text-anchor="middle" font-size="12" font-weight="700" fill="#2b1e14" font-family="Segoe UI, sans-serif">NPC R15 (Luau)</text>
+              <text x="866" y="199" text-anchor="middle" font-size="9.5" fill="#5e391b" font-family="Consolas, monospace">balão · expressão</text>
+              <text x="866" y="214" text-anchor="middle" font-size="9.5" fill="#5e391b" font-family="Consolas, monospace">animações Baseplate</text>
+
+              <!-- Setas (roteadas pelos corredores, sem cruzar caixas) -->
+              <line x1="183" y1="93" x2="244" y2="93" stroke="#7c4e28" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <path d="M183,166 L212,166 L212,136 L440,136 L440,124" fill="none" stroke="#7c4e28" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+              <line x1="388" y1="93" x2="410" y2="93" stroke="#7c4e28" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <line x1="564" y1="93" x2="586" y2="93" stroke="#556b47" stroke-width="1.8" marker-end="url(#arrow-dashed)"/>
+              <rect x="556" y="47" width="40" height="14" rx="4" fill="#e2e9dc" stroke="#556b47" stroke-width="0.7"/>
+              <text x="576" y="57" text-anchor="middle" font-size="8.2" font-weight="700" fill="#3b5130" font-family="Segoe UI, sans-serif">pré-LLM</text>
+              <line x1="576" y1="61" x2="576" y2="91" stroke="#556b47" stroke-width="0.9" stroke-dasharray="2,2"/>
+              <line x1="488" y1="122" x2="488" y2="148" stroke="#7c4e28" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <line x1="388" y1="180" x2="410" y2="180" stroke="#7c4e28" stroke-width="1.6" marker-end="url(#arrow)"/>
+              <line x1="564" y1="180" x2="586" y2="180" stroke="#7c4e28" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <line x1="722" y1="93" x2="784" y2="93" stroke="#556b47" stroke-width="1.6" marker-end="url(#arrow-dashed)"/>
+              <path d="M564,162 L576,162 L576,136 L750,136 L750,112 L784,112" fill="none" stroke="#7c4e28" stroke-width="1.5" marker-end="url(#arrow)"/>
+              <line x1="866" y1="130" x2="866" y2="154" stroke="#7c4e28" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <line x1="450" y1="210" x2="395" y2="272" stroke="#556b47" stroke-width="1.4" marker-end="url(#arrow-dashed)"/>
+              <line x1="525" y1="210" x2="575" y2="272" stroke="#7c4e28" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+            </svg>
+          </div>
+          <p style="margin:10px 0 0; font-size:0.84rem; color:var(--text-muted);">
+            <strong>Fluxo-chave:</strong> o <code>DecisionEngine</code> (<code>System 1</code>, em CPU) dispara a <em>emoção e o gesto do NPC imediatamente</em> antes mesmo do <code>System 2</code> (Gemini/Ollama) terminar de gerar a frase — reduzindo a latência percebida dentro do Roblox Studio.
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Princípios Arquiteturais</h3>
+            <ul class="clean" id="principles-list"></ul>
+          </div>
+          <div class="card">
+            <h3>Fora do Escopo v1.0 (Backlog Pós-v1.0)</h3>
+            <ul class="clean" id="outofscope-list"></ul>
+            <p style="margin:12px 0 0; font-size:0.84rem; color:var(--text-soft);">
+              Manter o <code>v1.0</code> enxuto garante que o primeiro bot falante e expressivo rode no Roblox Studio antes de adicionar autonomia espacial complexa.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Contratos de Eventos Planejados (Pydantic)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Schema</th><th>Campos Principais</th></tr></thead>
+              <tbody id="contracts-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- ABA 2: ROADMAP ---------- -->
+      <section class="panel" id="tab-roadmap">
+        <div class="section-head">
+          <h2>Roadmap Incremental (Fases 0–8)</h2>
+          <p>Cada fase tem critério de teste, commit semântico e tag Git</p>
+        </div>
+        <div class="filter-bar">
+          <button class="filter-chip active" data-filter="all">Todas</button>
+          <button class="filter-chip" data-filter="done">Concluídas</button>
+          <button class="filter-chip" data-filter="next">Próxima</button>
+          <button class="filter-chip" data-filter="planned">Planejadas</button>
+          <input class="search-input" id="phase-search" type="search" placeholder="Buscar etapa, motor ou tag..." />
+        </div>
+        <div class="phase-list" id="phase-list"></div>
+      </section>
+
+      <!-- ---------- ABA 3: ADRs ---------- -->
+      <section class="panel" id="tab-adrs">
+        <div class="section-head">
+          <h2>Decisões de Arquitetura (ADRs)</h2>
+          <p>Registro honesto do porquê cada caminho foi escolhido e o que foi descartado</p>
+        </div>
+        <div id="adr-list"></div>
+      </section>
+
+      <!-- ---------- ABA 4: HARDWARE & CUSTOS ---------- -->
+      <section class="panel" id="tab-hardware">
+        <div class="section-head">
+          <h2>Hardware Verificado, VRAM &amp; FinOps</h2>
+          <p>Dimensionamento real da máquina local e tabela de referência de preços (Dez/2026)</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Orçamento de VRAM — RTX 3060 (12 GB)</h3>
+            <div class="vram-bar" id="vram-bar"></div>
+            <div class="vram-legend" id="vram-legend"></div>
+            <p style="margin:12px 0 0; font-size:0.86rem; color:var(--text-muted);">
+              <code>System 1</code> (Rule/Laya/GLiNER) e <code>TTS</code> (<code>piper-tts</code>) rodam em <strong>CPU</strong> para evitar disputa de VRAM com o Roblox Studio e impedir <em>spill</em> para RAM.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Inventário Local Verificado</h3>
+            <div class="table-wrap">
+              <table><tbody id="hardware-tbody"></tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Stack Fechada (Zero Terceiros Desnecessários)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Camada</th><th>Padrão</th><th>Opcional</th><th>VRAM</th><th>Custo Extra</th></tr>
+              </thead>
+              <tbody id="stack-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Levantamento de Preços &amp; Alternativas Descartadas (Dez/2026)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Opção</th><th>Preço / Cota</th><th>Observações &amp; Decisão</th></tr></thead>
+              <tbody id="pricing-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- ABA 5: CHECKPOINTS & BENCHMARKS ---------- -->
+      <section class="panel" id="tab-checkpoints">
+        <div class="section-head">
+          <h2>Checkpoints &amp; Benchmarks Reais</h2>
+          <p>Histórico verificável de entregas, tags Git e medições comparativas</p>
+        </div>
+
+        <div class="card">
+          <h3>Registro de Checkpoints</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Data</th><th>Fase</th><th>Tag</th><th>Status</th><th>Resumo</th><th>Métricas</th></tr></thead>
+              <tbody id="checkpoints-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Benchmark System 1 em PT-BR (Previsto na Fase 4)</h3>
+          <p style="margin:0 0 10px; font-size:0.88rem; color:var(--text-muted);">
+            Mesmo conjunto de frases de teste em PT-BR (saudações, humor, ironia, spam, perguntas abertas) para decidir com dados qual motor vira padrão.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Motor</th><th>Runtime</th><th>VRAM</th><th>Acurácia PT-BR</th><th>Latência p50</th><th>RAM</th></tr></thead>
+              <tbody id="benchmark-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- ABA 6: PORTFÓLIO ---------- -->
+      <section class="panel" id="tab-portfolio">
+        <div class="section-head">
+          <h2>Narrativa &amp; Estudo de Caso (Base de Portfólio)</h2>
+          <p>Evolui a cada fase concluída com métricas reais e aprendizados</p>
+        </div>
+        <div class="card">
+          <div class="hero-eyebrow">Estudo de Caso · Em Construção</div>
+          <h3 id="pf-headline" style="font-size:1.3rem;"></h3>
+          <p id="pf-problem" style="color:var(--text-muted); margin-top:6px;"></p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Restrições Reais de Engenharia</h3>
+            <ul class="clean" id="pf-constraints"></ul>
+          </div>
+          <div class="card">
+            <h3>Destaques Técnicos</h3>
+            <ul class="clean" id="pf-highlights"></ul>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Próximo Marco</h3>
+          <p id="pf-next" style="margin:0; color:var(--text-muted);"></p>
+        </div>
+      </section>
+
+      <!-- ---------- ABA 7: MANIFESTO I.A. ---------- -->
+      <section class="panel" id="tab-ai-manifest">
+        <div class="section-head">
+          <h2>Manifesto Estruturado para I.A. (Single Source of Truth)</h2>
+          <p>Esta página inteira é renderizada diretamente a partir deste JSON embutido em <code>#ai-project-manifest</code></p>
+        </div>
+        <div class="card">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button class="btn btn-primary" id="btn-copy-json" type="button">Copiar Manifesto JSON</button>
+            <button class="btn" id="btn-copy-prompt" type="button">Copiar Prompt de Continuação</button>
+            <button class="btn" id="btn-download-json" type="button">Baixar manifest.json</button>
+            <span style="font-size:0.8rem; color:var(--text-soft); margin-left:auto;" id="manifest-meta"></span>
+          </div>
+          <pre class="manifest-view" id="manifest-view"></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container" style="padding:0; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <span>Roblox Autonomous Bot · Documentação viva autocontida (zero dependências externas)</span>
+        <span id="footer-meta">Atualizado em 2026-12-20 · Tag v0.0.1-docs</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const rawManifest = document.getElementById("ai-project-manifest").textContent.trim();
+      const data = JSON.parse(rawManifest);
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+      const esc = (s) => String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+      function toast(msg) {
+        const el = $("#toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      async function copyText(text, okMsg) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.left = "-9999px";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          toast(okMsg);
+        } catch (err) {
+          toast("Não foi possível copiar automaticamente.");
+        }
+      }
+
+      // ---- Tema Claro (Freijó) / Escuro (Nogueira) ----
+      const themeBtn = $("#btn-theme");
+      function applyTheme(t) {
+        document.documentElement.setAttribute("data-theme", t);
+        themeBtn.textContent = t === "dark" ? "Tema: Nogueira" : "Tema: Freijó";
+        try { localStorage.setItem("rbot-theme", t); } catch (_) {}
+      }
+      let savedTheme = "light";
+      try { savedTheme = localStorage.getItem("rbot-theme") || "light"; } catch (_) {}
+      applyTheme(savedTheme);
+      themeBtn.addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme");
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+
+      // ---- Abas ----
+      $$(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $$(".tab-btn").forEach((b) => b.classList.remove("active"));
+          $$(".panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          const target = $("#tab-" + btn.dataset.tab);
+          if (target) target.classList.add("active");
+        });
+      });
+
+      // ---- Hero & Progresso ----
+      const doneCount = data.phases.filter((p) => p.status === "done").length;
+      const totalPhases = data.phases.length;
+      const pct = Math.round((doneCount / totalPhases) * 100);
+      const nextPhase = data.phases.find((p) => p.status === "next") || data.phases.find((p) => p.status === "planned");
+
+      $("#hero-title").textContent = data.project.name;
+      $("#hero-goal").textContent = data.project.goal;
+      $("#badge-phase").textContent = `Fase ${data.project.currentPhase} · ${data.project.currentTag}`;
+      $("#stat-progress").textContent = `${doneCount} / ${totalPhases}`;
+      $("#stat-adrs").textContent = String(data.adrs.length);
+      if (nextPhase) {
+        $("#stat-next").textContent = `Fase ${nextPhase.id}`;
+      }
+      $("#progress-fill").style.width = `${pct}%`;
+      $("#progress-label").textContent = `${pct}% concluído (${doneCount} de ${totalPhases} fases)`;
+      $("#footer-meta").textContent = `Atualizado em ${data.project.updatedAt} · Tag ${data.project.currentTag}`;
+
+      // ---- Visão Geral ----
+      $("#principles-list").innerHTML = data.project.principles.map((p) => `<li>${esc(p)}</li>`).join("");
+      $("#outofscope-list").innerHTML = data.project.outOfScopeV1.map((p) => `<li>${esc(p)}</li>`).join("");
+      $("#contracts-tbody").innerHTML = Object.entries(data.contracts)
+        .map(([name, fields]) => `<tr><td><code>${esc(name)}</code></td><td>${fields.map((f) => `<code>${esc(f)}</code>`).join(", ")}</td></tr>`)
+        .join("");
+
+      // ---- Roadmap Interativo ----
+      let activeFilter = "all";
+      const statusLabel = { done: "Concluída", next: "Próxima", planned: "Planejada" };
+      const statusBadge = { done: "ok", next: "wood", planned: "" };
+
+      function renderPhases() {
+        const q = ($("#phase-search").value || "").trim().toLowerCase();
+        const items = data.phases.filter((p) => {
+          const matchStatus = activeFilter === "all" || p.status === activeFilter;
+          const hay = `${p.id} ${p.tag} ${p.title} ${p.scope} ${p.acceptance}`.toLowerCase();
+          return matchStatus && (!q || hay.includes(q));
+        });
+        $("#phase-list").innerHTML = items.length
+          ? items.map((p) => `
+            <article class="phase-card ${esc(p.status)}">
+              <div class="phase-top">
+                <div class="phase-title">Fase ${p.id} — ${esc(p.title)}</div>
+                <div class="phase-meta">
+                  <span class="tag-pill">${esc(p.tag)}</span>
+                  <span class="badge ${statusBadge[p.status] || ""}">${statusLabel[p.status] || esc(p.status)}</span>
+                </div>
+              </div>
+              <p class="phase-body">${esc(p.scope)}</p>
+              <div class="phase-check"><strong>Critério de teste (Checkpoint):</strong> ${esc(p.acceptance)}</div>
+            </article>
+          `).join("")
+          : `<div class="card" style="color:var(--text-muted);">Nenhuma fase corresponde ao filtro atual.</div>`;
+      }
+
+      $$(".filter-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          $$(".filter-chip").forEach((c) => c.classList.remove("active"));
+          chip.classList.add("active");
+          activeFilter = chip.dataset.filter;
+          renderPhases();
+        });
+      });
+      $("#phase-search").addEventListener("input", renderPhases);
+      renderPhases();
+
+      // ---- ADRs ----
+      $("#adr-list").innerHTML = data.adrs.map((a, idx) => `
+        <details class="adr-card" ${idx < 2 ? "open" : ""}>
+          <summary>
+            <span><span class="adr-id">${esc(a.id)}</span>${esc(a.title)}</span>
+            <span class="badge ok">${esc(a.status)}</span>
+          </summary>
+          <div class="adr-grid">
+            <div><div class="adr-label">Contexto</div>${esc(a.context)}</div>
+            <div><div class="adr-label">Decisão</div>${esc(a.decision)}</div>
+            <div><div class="adr-label">Alternativas Descartadas</div>${esc(a.rejected)}</div>
+            <div><div class="adr-label">Trade-off Assumido</div>${esc(a.tradeoff)}</div>
+          </div>
+        </details>
+      `).join("");
+
+      // ---- Hardware & Custos ----
+      const totalVram = data.hardware.vramBudget.reduce((s, x) => s + x.gb, 0);
+      $("#vram-bar").innerHTML = data.hardware.vramBudget.map((seg) => {
+        const w = (seg.gb / totalVram) * 100;
+        return `<div class="vram-seg" style="width:${w.toFixed(1)}%; background:${esc(seg.color)}" title="${esc(seg.label)}: ${seg.gb} GB">${seg.gb} GB</div>`;
+      }).join("");
+      $("#vram-legend").innerHTML = data.hardware.vramBudget
+        .map((seg) => `<span><span class="dot" style="background:${esc(seg.color)}"></span>${esc(seg.label)} (${seg.gb} GB)</span>`)
+        .join("");
+
+      const hwRows = [
+        ["CPU", data.hardware.cpu],
+        ["RAM", `${data.hardware.ramGb} GB`],
+        ["GPU / Driver", `${data.hardware.gpu} · ${data.hardware.driver}`],
+        ["Disco livre", `E: ${data.hardware.diskFreeE_Gb} GB · C: ${data.hardware.diskFreeC_Gb} GB`],
+        ["Runtimes", `Python ${data.hardware.python} · Node ${data.hardware.node} · Git ${data.hardware.git} · FFmpeg ${data.hardware.ffmpeg}`],
+        ["Roblox Studio", data.hardware.robloxStudio],
+        ["Áudio ativo", data.hardware.audioEndpoints.join(" | ")]
+      ];
+      $("#hardware-tbody").innerHTML = hwRows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
+
+      $("#stack-tbody").innerHTML = data.stack
+        .map((s) => `<tr><td><strong>${esc(s.layer)}</strong></td><td>${esc(s.default)}</td><td>${esc(s.optional)}</td><td><code>${esc(s.vram)}</code></td><td><span class="badge ok">${esc(s.cost)}</span></td></tr>`)
+        .join("");
+
+      $("#pricing-tbody").innerHTML = data.pricingReferenceDec2026
+        .map((r) => {
+          const isDiscarded = r.option.includes("DESCARTADO");
+          return `<tr><td><strong>${esc(r.option)}</strong></td><td><code>${esc(r.price)}</code></td><td>${isDiscarded ? `<span class="badge warn" style="margin-right:6px;">Fora</span>` : ""}${esc(r.notes)}</td></tr>`;
+        }).join("");
+
+      // ---- Checkpoints & Benchmarks ----
+      $("#checkpoints-tbody").innerHTML = data.checkpoints
+        .map((c) => `<tr><td>${esc(c.date)}</td><td>${esc(c.phase)}</td><td><code>${esc(c.tag)}</code></td><td><span class="badge ok">${esc(c.result)}</span></td><td>${esc(c.summary)}</td><td><code>${esc(c.metrics)}</code></td></tr>`)
+        .join("");
+
+      $("#benchmark-tbody").innerHTML = data.decisionBenchmarkTemplate
+        .map((b) => `<tr><td><strong>${esc(b.engine)}</strong></td><td>${esc(b.runtime)}</td><td><code>${esc(b.vram)}</code></td><td>${esc(b.accuracyPtBr)}</td><td>${esc(b.latencyP50)}</td><td>${esc(b.ramMb)}</td></tr>`)
+        .join("");
+
+      // ---- Portfólio ----
+      $("#pf-headline").textContent = data.portfolio.headline;
+      $("#pf-problem").textContent = data.portfolio.problem;
+      $("#pf-constraints").innerHTML = data.portfolio.constraints.map((c) => `<li>${esc(c)}</li>`).join("");
+      $("#pf-highlights").innerHTML = data.portfolio.highlights.map((h) => `<li>${esc(h)}</li>`).join("");
+      $("#pf-next").textContent = data.portfolio.nextStep;
+
+      // ---- Manifesto I.A. ----
+      const prettyJson = JSON.stringify(data, null, 2);
+      $("#manifest-view").textContent = prettyJson;
+      $("#manifest-meta").textContent = `${prettyJson.length.toLocaleString("pt-BR")} bytes · schema v${data.schemaVersion}`;
+
+      const continuePrompt = [
+        `Contexto do projeto "${data.project.name}" (${data.project.currentTag}):`,
+        data.project.goal,
+        `Restrições rígidas: custo extra $0,00; zero terceiros desnecessários (apenas local/open-weight + ecossistema Google); GitHub público.`,
+        `Próximo passo esperado: ${data.portfolio.nextStep}`,
+        `Manifesto JSON completo:`,
+        prettyJson
+      ].join("\n\n");
+
+      $("#btn-copy-top").addEventListener("click", () => copyText(prettyJson, "Manifesto JSON copiado para a área de transferência!"));
+      $("#btn-copy-json").addEventListener("click", () => copyText(prettyJson, "Manifesto JSON copiado!"));
+      $("#btn-copy-prompt").addEventListener("click", () => copyText(continuePrompt, "Prompt de continuação + JSON copiado!"));
+      $("#btn-download-json").addEventListener("click", () => {
+        const blob = new Blob([prettyJson], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${data.project.slug}-manifest-${data.project.currentTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        toast("Download de manifest.json iniciado.");
+      });
+    })();
+  </script>
+</body>
+</html>

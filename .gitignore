@@ -1,0 +1,61 @@
+# Segredos e credenciais (NUNCA commitar em repo público)
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
+*.pem
+*.key
+
+# Ambiente Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Áudios locais e gravações de microfone
+tmp_audio/
+recordings/
+*.wav
+*.mp3
+*.ogg
+*.flac
+*.m4a
+
+# Logs locais de conversa, telemetria e uso de API
+logs/
+*.log
+*.jsonl
+
+# Modelos e pesos baixados localmente (open-weight)
+models/
+checkpoints/
+*.onnx
+*.onnx.json
+*.bin
+*.gguf
+*.pt
+*.pth
+*.safetensors
+
+# Builds, empacotamento e executáveis gerados (PyInstaller)
+build/
+dist/
+*.spec
+*.exe
+
+# Roblox Studio (arquivos temporários / locks locais)
+*.rbxl.lock
+*.rbxlx.lock
+
+# Sistema Operacional e IDEs
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
