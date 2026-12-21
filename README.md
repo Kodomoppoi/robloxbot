@@ -39,14 +39,21 @@ Abre a janela amadeirada com abas:
 .venv\Scripts\robloxbot-voice.exe roundtrip "Olá, tudo bem por aí? Eu sou o bot do Roblox!" --play
 ```
 
-### Métricas reais verificadas (`2026-12-20`)
+### Métricas reais verificadas (`2026-12-20` — `v0.2.2-voice-fast`)
 - `ruff check src tests` → **All checks passed**
-- `pytest` → **27 passed in 1.49s**
-- **Roundtrip PT-BR real (`piper-tts` → `faster-whisper small`):**
-  - Similaridade: **`100.0%`** em 2/2 frases de teste.
-  - TTS (`pt_BR-faber-medium`, CPU, `60.3 MB`, 0 VRAM): **`170–219 ms`** (**RTF `0.069–0.077`**, ~13–14,5× mais rápido que tempo real).
-  - STT (`faster-whisper small`, `463.7 MB`): **`2.02–2.06 s`** em CPU `int8` (fallback automático porque `cublas64_12.dll` não está instalado no Windows; áudio lido via `soundfile`/`numpy` contornando incompatibilidade `faster-whisper 1.2.1` + `av 19.1.0`).
-  - Disco livre em `E:`: **`67.4 GB`** (modelos ficam em `models/`, ignorado pelo Git).
+- `pytest` → **29 passed**
+- **Comparativo real PT-BR (`piper-tts` + `faster-whisper small`):**
+
+| Métrica | Antes (CPU `int8` + WAV) | Depois (CUDA aquecido + Streaming) | Ganho |
+| :--- | :--- | :--- | :--- |
+| **STT (`small`)** | `2.020–2.064 ms` | **`164.3 ms`** *(após warmup JIT)* | **12,5× mais rápido** |
+| **TTS 1º som (`TTFA`)** | `170–219 ms` (arquivo WAV) | **`46.8 ms`** (stream em memória) | **~4× mais rápido** |
+| **Total local (`STT + TTFA`)** | `~2.230 ms` | **`~211 ms`** *(sem LLM)* | **~10,5× mais rápido** |
+| **Similaridade PT-BR** | `100.0%` | **`100.0%`** (2/2) | Sem perda |
+| **VRAM extra real (`nvidia-smi`)** | `0 MiB` | **`+680 MiB`** (`3489 → 4169 / 12288 MiB`) | `7.9 GB` livres |
+
+- **Disco:** `pt_BR-faber-medium` (`60.3 MB`) + `whisper-small` (`463.7 MB`) + libs CUDA no `.venv` (`1.91 GB`); `E:` com **`65.5 GB`** livres.
+- **Dica:** clique em **Aquecer Modelos** no `abrir_testador.bat` antes de testar para eliminar o JIT do cuDNN (`2088 ms` só na 1ª inferência) e já cair direto para **`~164 ms`**.
 
 ## Roadmap
 

@@ -595,7 +595,7 @@
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
       "currentPhase": 2,
-      "currentTag": "v0.2.1-voice-gui",
+      "currentTag": "v0.2.2-voice-fast",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -624,7 +624,7 @@
       "ramGb": 15.9,
       "gpu": "NVIDIA GeForce RTX 3060 (12 GB VRAM)",
       "driver": "610.88 / CUDA UMD 13.3",
-      "diskFreeE_Gb": 67.4,
+      "diskFreeE_Gb": 65.5,
       "diskFreeC_Gb": 57.8,
       "python": "3.12.4",
       "node": "v22.15.0",
@@ -633,9 +633,9 @@
       "robloxStudio": "Instalado (version-fee454b8e2094ba9)",
       "audioEndpoints": ["HDMI (NVIDIA High Definition Audio)", "Microfone (WO Mic Device)", "Voicemod VAD Wave (detectado)"],
       "vramBudget": [
-        { "label": "Roblox Studio", "gb": 2.5, "color": "#8a532a" },
-        { "label": "Voz (CPU: Piper + Whisper int8)", "gb": 0.1, "color": "#b07d4f" },
-        { "label": "Folga segura / SO", "gb": 9.4, "color": "#556b47" }
+        { "label": "Roblox Studio / Desktop", "gb": 3.4, "color": "#8a532a" },
+        { "label": "faster-whisper small (CUDA)", "gb": 0.68, "color": "#b07d4f" },
+        { "label": "Folga livre (RTX 3060)", "gb": 7.92, "color": "#556b47" }
       ]
     },
     "stack": [
@@ -804,10 +804,19 @@
         "id": "ADR-007",
         "title": "Leitura WAV via soundfile/numpy em vez de PyAV no faster-whisper",
         "status": "Aceita",
-        "context": "faster-whisper 1.2.1 com av 19.1.0 quebrou em av.open(..., metadata_errors='ignore') e a máquina não tem cublas64_12.dll no PATH.",
+        "context": "faster-whisper 1.2.1 com av 19.1.0 quebrou em av.open(..., metadata_errors='ignore') e inicialmente não havia cublas64_12.dll no PATH.",
         "decision": "Carregar WAV localmente com soundfile + resample linear numpy para float32 mono 16 kHz e manter fallback seletivo CUDA -> CPU int8.",
         "rejected": "Fixar versão antiga do PyAV ou mascarar qualquer exceção como erro de CUDA.",
-        "tradeoff": "STT roda em ~2,0 s (CPU int8, 0 VRAM) — ótimo para Push-to-Talk preservando 9,4 GB de VRAM livres; GPU pode ser ativada depois com nvidia-cublas-cu12."
+        "tradeoff": "Zero dependência do PyAV para WAV; fallback seguro em CPU se não houver libs CUDA."
+      },
+      {
+        "id": "ADR-008",
+        "title": "CUDA local seletivo (cuBLAS/cuDNN no .venv) + Piper streaming em memória",
+        "status": "Aceita",
+        "context": "Baseline CPU int8 levou ~2.020 ms no STT e Piper gravando WAV inteiro levou 170–219 ms até tocar.",
+        "decision": "Instalar nvidia-cublas-cu12 + nvidia-cudnn-cu12 como extra opcional [voice-cuda], registrar DLLs via os.add_dll_directory e tocar Piper chunk-a-chunk via sounddevice.OutputStream (TTFA). Aquecimento prévio faz micro-inferência silenciosa para eliminar JIT do cuDNN.",
+        "rejected": "Usar Google Colab para STT/TTS (adicionaria +100–400 ms de rede).",
+        "tradeoff": "Custa +680 MiB de VRAM (medidos via nvidia-smi, 3489→4169/12288 MiB) e 1.91 GB no disco E:, mas derruba STT para 164.3 ms (12.5x) e TTFA TTS para 46.8 ms."
       }
     ],
     "checkpoints": [
@@ -842,6 +851,14 @@
         "result": "Concluído",
         "summary": "Interface visual executável antecipada (tkinter tema Freijó) com abrir_testador.bat (duplo clique) e robloxbot-gui: abas Voz Local (Push-to-Talk, TTS, Roundtrip, replay, seletor de microfone) e Diagnóstico & Segurança (cópia JSON) + atalhos p/ index.html e tmp_audio.",
         "metrics": "pytest: 28/28 (2.45s) | ruff: 0 | GUI_SMOKE_OK | Custo: $0,00 | Zero deps extras"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 2.2",
+        "tag": "v0.2.2-voice-fast",
+        "result": "Concluído",
+        "summary": "CUDA local ativado no .venv (cuBLAS/cuDNN via os.add_dll_directory), Piper streaming direto em memória (sem arquivo WAV), seletores tiny/base/small + auto/cuda/cpu + Aquecer Modelos (warmup JIT silencioso) na GUI.",
+        "metrics": "STT small aquecido: 2020->164.3 ms (12.5x) | TTS TTFA stream: 46.8 ms | Total local: ~211 ms | PT-BR sim: 100% | VRAM delta REAL: +680 MiB (3489->4169/12288) | CUDA libs: 1.91 GB | E: 65.5 GB | Custo: $0,00"
       }
     ],
     "decisionBenchmarkTemplate": [
