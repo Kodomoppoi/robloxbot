@@ -14,6 +14,8 @@ from tkinter import messagebox, scrolledtext, ttk
 from typing import Any
 
 from robloxbot import __version__
+from robloxbot.bridge.server import BackgroundBridgeServer
+from robloxbot.bridge.state import MoveAction, NpcBridgeState
 from robloxbot.core.benchmark import run_full_benchmark, save_report
 from robloxbot.core.config import load_settings, resolve_project_root
 from robloxbot.core.contracts import DecisionResult
@@ -84,6 +86,13 @@ class RobloxBotTesterApp:
             device=self.settings.voice.stt.device,
         )
         self._response = ResponseEngine(self.settings)
+        self._bridge_state = NpcBridgeState()
+        self._bridge_server = BackgroundBridgeServer(
+            host=self.settings.bridge.host,
+            port=self.settings.bridge.port,
+            state=self._bridge_state,
+            response_engine=self._response,
+        )
         # Se Colab estiver ligado no .env e não houver chave Gemini, pré-seleciona Colab!
         if (
             self.settings.cloud.enabled
@@ -105,6 +114,7 @@ class RobloxBotTesterApp:
 
         self._configure_styles()
         self._build_layout()
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         if autoload_devices:
             self.refresh_devices()
         self._poll_events()
@@ -268,17 +278,20 @@ class RobloxBotTesterApp:
         self.chat_tab = ttk.Frame(self.notebook, padding=6)
         self.decision_tab = ttk.Frame(self.notebook, padding=6)
         self.behavior_tab = ttk.Frame(self.notebook, padding=6)
+        self.roblox_tab = ttk.Frame(self.notebook, padding=6)
         self.voice_tab = ttk.Frame(self.notebook, padding=6)
         self.diag_tab = ttk.Frame(self.notebook, padding=6)
         self.notebook.add(self.chat_tab, text="Conversa Dinâmica (Fase 3)")
         self.notebook.add(self.decision_tab, text="Decisão Rápida (Fase 4)")
         self.notebook.add(self.behavior_tab, text="Personalidade (Fase 5)")
+        self.notebook.add(self.roblox_tab, text="Roblox Studio (Fase 6)")
         self.notebook.add(self.voice_tab, text="Voz Local (Fase 2)")
         self.notebook.add(self.diag_tab, text="Diagnóstico & Segurança (Fase 1)")
 
         self._build_chat_tab()
         self._build_decision_tab()
         self._build_behavior_tab()
+        self._build_roblox_tab()
         self._build_voice_tab()
         self._build_diag_tab()
 
@@ -595,6 +608,9 @@ class RobloxBotTesterApp:
                             f"  ↳ guardrail corrigiu: {', '.join(res.guardrail_violations)}\n",
                         )
                     )
+                if self.bridge_sync_var.get() and res.text.strip():
+                    mood = res.reaction_state.mood if res.reaction_state else "idle"
+                    self._bridge_state.enqueue_speech(res.text, emotion=mood)
                 self._events.put(("behavior_refresh", None))
                 self._events.put(
                     (
@@ -1021,6 +1037,184 @@ class RobloxBotTesterApp:
             f"  DEPOIS: {rep.text}\n\n",
         )
         self.behavior_box.see("end")
+
+    def _build_roblox_tab(self) -> None:
+        srv_card = ttk.Frame(self.roblox_tab, style="Card.TFrame", padding=12)
+        srv_card.pack(fill="x", pady=(4, 8))
+        ttk.Label(
+            srv_card,
+            text=(
+                f"Ponte Local FastAPI ({self._bridge_server.base_url}) "
+                "-> Roblox Studio (HttpService)"
+            ),
+            style="Section.TLabel",
+        ).pack(anchor="w")
+
+        row = ttk.Frame(srv_card, style="Card.TFrame")
+        row.pack(fill="x", pady=(8, 4))
+        self.btn_bridge_toggle = ttk.Button(
+            row,
+            text="Iniciar Ponte (8787)",
+            style="Primary.TButton",
+            command=self._toggle_bridge,
+        )
+        self.btn_bridge_toggle.pack(side="left")
+
+        self.bridge_sync_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            row,
+            text="Enviar falas do Chat p/ balão do NPC",
+            variable=self.bridge_sync_var,
+            style="Card.TCheckbutton",
+        ).pack(side="left", padx=(12, 0))
+
+        ttk.Button(
+            row,
+            text="Abrir pasta roblox/",
+            style="Soft.TButton",
+            command=self._open_roblox_folder,
+        ).pack(side="right")
+
+        self.bridge_status_var = tk.StringVar(
+            value="Servidor: OFF | Studio: AGUARDANDO | Último seq: 0"
+        )
+        ttk.Label(
+            srv_card,
+            textvariable=self.bridge_status_var,
+            style="Card.TLabel",
+            font=("Consolas", 9, "bold"),
+        ).pack(anchor="w", pady=(6, 0))
+
+        # Balão de teste manual
+        spk_card = ttk.Frame(self.roblox_tab, style="Card.TFrame", padding=12)
+        spk_card.pack(fill="x", pady=(0, 8))
+        ttk.Label(
+            spk_card,
+            text="Enviar Balão de Fala Manual (sem LLM)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+        spk_row = ttk.Frame(spk_card, style="Card.TFrame")
+        spk_row.pack(fill="x", pady=(6, 0))
+        self.npc_bubble_var = tk.StringVar(value="E aí! Estou conectado direto do Python!")
+        ttk.Entry(spk_row, textvariable=self.npc_bubble_var, font=("Segoe UI", 10)).pack(
+            side="left", fill="x", expand=True, padx=(0, 8)
+        )
+        ttk.Button(
+            spk_row,
+            text="Enviar Balão",
+            style="Primary.TButton",
+            command=self._send_npc_bubble,
+        ).pack(side="left")
+
+        # Movimento simples opcional (no máximo andar)
+        mv_card = ttk.Frame(self.roblox_tab, style="Card.TFrame", padding=12)
+        mv_card.pack(fill="x", pady=(0, 8))
+        ttk.Label(
+            mv_card,
+            text="Movimento Simples Opcional (no máximo andar via Humanoid:MoveTo)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+        mv_row = ttk.Frame(mv_card, style="Card.TFrame")
+        mv_row.pack(fill="x", pady=(8, 0))
+        for label, action in [
+            ("↑ Frente", "walk_front"),
+            ("↓ Trás", "walk_back"),
+            ("← Esquerda", "walk_left"),
+            ("→ Direita", "walk_right"),
+            ("■ Parar", "stop"),
+            ("Passeio ON", "wander_on"),
+            ("Passeio OFF", "wander_off"),
+        ]:
+            ttk.Button(
+                mv_row,
+                text=label,
+                style="Soft.TButton",
+                command=lambda a=action: self._send_npc_move(a),  # type: ignore[arg-type]
+            ).pack(side="left", padx=(0, 6))
+
+        guide_card = ttk.Frame(self.roblox_tab, style="Card.TFrame", padding=12)
+        guide_card.pack(fill="both", expand=True)
+        ttk.Label(
+            guide_card, text="Guia Rápido & Log da Ponte", style="Section.TLabel"
+        ).pack(anchor="w")
+        self.roblox_box = scrolledtext.ScrolledText(
+            guide_card,
+            height=8,
+            bg="#231912",
+            fg="#f0e4d4",
+            font=("Consolas", 9),
+            relief="flat",
+            wrap="word",
+        )
+        self.roblox_box.pack(fill="both", expand=True, pady=(6, 0))
+        self.roblox_box.insert(
+            "end",
+            "Como conectar no Roblox Studio (100% oficial via HttpService):\n"
+            "  1. Baseplate -> Game Settings -> Security -> Allow HTTP Requests=ON\n"
+            "  2. Insira um Rig R15 (Avatar -> Rig Builder) e renomeie para 'BotNPC'\n"
+            "  3. Cole roblox/src/NpcBridge.server.luau em ServerScriptService\n"
+            "  4. Clique 'Iniciar Ponte (8787)' acima e aperte Play no Studio!\n\n",
+        )
+
+    def _on_close(self) -> None:
+        self._bridge_server.stop()
+        self.root.destroy()
+
+    def _toggle_bridge(self) -> None:
+        if self._bridge_server.is_running:
+            self._bridge_server.stop()
+            self.btn_bridge_toggle.configure(text="Iniciar Ponte (8787)")
+            self.roblox_box.insert("end", "[ponte] Servidor parado.\n")
+            self.roblox_box.see("end")
+            self._refresh_bridge_status()
+            return
+        try:
+            self._bridge_server.start()
+            self.btn_bridge_toggle.configure(text="Parar Ponte (8787)")
+            self.roblox_box.insert(
+                "end", f"[ponte] Ativa em {self._bridge_server.base_url} (127.0.0.1)\n"
+            )
+            self.roblox_box.see("end")
+            self._refresh_bridge_status()
+        except Exception as exc:
+            messagebox.showerror("Erro ao iniciar ponte", str(exc))
+
+    def _send_npc_bubble(self) -> None:
+        text = self.npc_bubble_var.get().strip()
+        if not text:
+            return
+        pkt = self._bridge_state.enqueue_speech(
+            text, emotion=self._response.reaction_engine.state.mood
+        )
+        self.roblox_box.insert(
+            "end", f"[balão seq={pkt.seq}] '{pkt.speech_text}' ({pkt.duration_sec:.1f}s)\n"
+        )
+        self.roblox_box.see("end")
+        self._refresh_bridge_status()
+
+    def _send_npc_move(self, action: MoveAction) -> None:
+        pkt = self._bridge_state.enqueue_move(action)
+        self.roblox_box.insert("end", f"[andar seq={pkt.seq}] ação={action}\n")
+        self.roblox_box.see("end")
+        self._refresh_bridge_status()
+
+    def _open_roblox_folder(self) -> None:
+        folder = self.project_root / "roblox"
+        if folder.is_dir():
+            webbrowser.open(folder.as_uri())
+
+    def _refresh_bridge_status(self) -> None:
+        st = self._bridge_state.status()
+        srv = "ON" if self._bridge_server.is_running else "OFF"
+        studio = (
+            f"CONECTADO (poll há {st['last_poll_age_sec']}s)"
+            if st["studio_connected"]
+            else "AGUARDANDO"
+        )
+        self.bridge_status_var.set(
+            f"Servidor: {srv} | Studio: {studio} | "
+            f"Último seq: {st['latest_seq']} | Fila: {st['queue_size']}"
+        )
 
     def _build_voice_tab(self) -> None:
         # Card 1: Push-to-Talk (microfone real)
@@ -1625,6 +1819,7 @@ class RobloxBotTesterApp:
             elif kind == "done":
                 self._set_busy(False)
                 self._set_status(str(payload), "ok")
+        self._refresh_bridge_status()
         self.root.after(80, self._poll_events)
 
 
@@ -1641,7 +1836,7 @@ def main(argv: list[str] | None = None) -> int:
     app = RobloxBotTesterApp(root, autoload_devices=not args.smoke_test)
     if args.smoke_test:
         root.update_idletasks()
-        assert app.notebook.index("end") == 5
+        assert app.notebook.index("end") == 6
         root.destroy()
         print("GUI_SMOKE_OK")
         return 0

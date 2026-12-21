@@ -35,6 +35,10 @@ response = [
     "google-genai>=1.0.0",
     "httpx>=0.27.0",
 ]
+bridge = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+]
 
 [project.scripts]
 robloxbot-diag = "robloxbot.core.diagnostics:main"
@@ -43,6 +47,7 @@ robloxbot-voice = "robloxbot.engines.voice.cli:main"
 robloxbot-decide = "robloxbot.engines.decision.cli:main"
 robloxbot-persona = "robloxbot.engines.behavior.cli:main"
 robloxbot-chat = "robloxbot.engines.response.cli:main"
+robloxbot-bridge = "robloxbot.bridge.cli:main"
 robloxbot-gui = "robloxbot.ui.app:main"
 
 [tool.setuptools.packages.find]
