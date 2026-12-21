@@ -115,3 +115,16 @@ def test_cuda_runtime_error_classifier() -> None:
     assert (
         _is_cuda_runtime_error(TypeError("unexpected keyword argument 'metadata_errors'")) is False
     )
+
+
+def test_stub_stream_play_and_cli_stream_flag() -> None:
+    sr = StubTTSProvider().stream_play("Olá stream!")
+    assert sr.ttfa_ms <= sr.total_ms
+    assert sr.chunks == 1
+
+    with pytest.raises(ValueError, match="vazio"):
+        StubTTSProvider().stream_play("   ")
+
+    args = build_parser().parse_args(["tts", "Oi", "--stream"])
+    assert args.command == "tts"
+    assert args.stream is True

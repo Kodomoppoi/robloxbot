@@ -27,6 +27,10 @@ voice = [
     "faster-whisper>=1.1.0",
     "piper-tts>=1.2.0",
 ]
+voice-cuda = [
+    "nvidia-cublas-cu12>=12.0",
+    "nvidia-cudnn-cu12>=9.0",
+]
 
 [project.scripts]
 robloxbot-diag = "robloxbot.core.diagnostics:main"

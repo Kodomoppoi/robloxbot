@@ -56,6 +56,21 @@ class SynthesisResult:
         return round((self.latency_ms / 1000.0) / self.audio_duration_sec, 4)
 
 
+@dataclass(frozen=True)
+class StreamResult:
+    """Resultado de reprodução TTS em streaming direto em memória (sem arquivo WAV)."""
+
+    voice: str
+    engine: str
+    device: str
+    ttfa_ms: float
+    total_ms: float
+    audio_duration_sec: float
+    chunks: int
+    sample_rate: int
+    load_ms: float = 0.0
+
+
 class STTProvider(Protocol):
     """Interface plugável de Speech-to-Text."""
 

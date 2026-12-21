@@ -284,6 +284,48 @@ class RobloxBotTesterApp:
             style="Card.TCheckbutton",
         ).pack(side="left", padx=(14, 0))
 
+        row_perf = ttk.Frame(ptt_card, style="Card.TFrame")
+        row_perf.pack(fill="x", pady=(10, 0))
+        ttk.Label(row_perf, text="Modelo STT:", style="Card.TLabel").pack(side="left")
+        self.model_var = tk.StringVar(value=self.settings.voice.stt.model_size)
+        self.model_combo = ttk.Combobox(
+            row_perf,
+            textvariable=self.model_var,
+            values=["tiny", "base", "small"],
+            state="readonly",
+            width=8,
+        )
+        self.model_combo.pack(side="left", padx=(6, 12))
+        self.model_combo.bind("<<ComboboxSelected>>", self._on_stt_config_changed)
+
+        ttk.Label(row_perf, text="Dispositivo:", style="Card.TLabel").pack(side="left")
+        self.device_var = tk.StringVar(value=self.settings.voice.stt.device)
+        self.device_combo = ttk.Combobox(
+            row_perf,
+            textvariable=self.device_var,
+            values=["auto", "cuda", "cpu"],
+            state="readonly",
+            width=7,
+        )
+        self.device_combo.pack(side="left", padx=(6, 12))
+        self.device_combo.bind("<<ComboboxSelected>>", self._on_stt_config_changed)
+
+        self.stream_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            row_perf,
+            text="Streaming TTS em memória (menor TTFA)",
+            variable=self.stream_var,
+            style="Card.TCheckbutton",
+        ).pack(side="left")
+
+        self.btn_warmup = ttk.Button(
+            row_perf,
+            text="Aquecer Modelos",
+            style="Soft.TButton",
+            command=self._warmup_models,
+        )
+        self.btn_warmup.pack(side="right")
+
         # Card 2: TTS direto & Roundtrip
         tts_card = ttk.Frame(self.voice_tab, style="Card.TFrame", padding=14)
         tts_card.pack(fill="x", pady=(0, 10))
@@ -406,8 +448,47 @@ class RobloxBotTesterApp:
         self.btn_speak.configure(state=state)
         self.btn_roundtrip.configure(state=state)
         self.btn_diag.configure(state=state)
+        self.btn_warmup.configure(state=state)
         if not self._recorder.is_recording:
             self.ptt_btn.configure(state=state)
+
+    def _on_stt_config_changed(self, _event: Any = None) -> None:
+        model = self.model_var.get()
+        device = self.device_var.get()
+        self._stt = FasterWhisperSTTProvider(model_size=model, device=device)
+        self._append_log(f"Configuração STT alterada: model={model} | device={device}")
+
+    def _warmup_models(self) -> None:
+        self._set_busy(True)
+        self._set_status("Aquecendo...", "busy")
+        self._append_log(
+            f"Pré-carregando Piper ({self.settings.voice.tts.voice}) e "
+            f"Whisper ({self.model_var.get()}, {self.device_var.get()})..."
+        )
+
+        def worker() -> None:
+            try:
+                import numpy as np
+
+                self._tts._ensure_loaded()
+                model = self._stt._ensure_loaded()
+                # Micro-inferência silenciosa aquece JIT do cuDNN antes da 1ª fala real.
+                silent = np.zeros(16000 // 2, dtype=np.float32)
+                segs, _ = model.transcribe(silent, language="pt", beam_size=1, vad_filter=False)
+                list(segs)
+                self._events.put(
+                    (
+                        "log",
+                        f"Aquecido! Piper load={self._tts._load_ms:.0f} ms (cpu) | "
+                        f"Whisper load={self._stt._load_ms:.0f} ms ({self._stt.active_device}, "
+                        f"JIT pronto)",
+                    )
+                )
+                self._events.put(("done", "Modelos prontos"))
+            except Exception as exc:
+                self._events.put(("error", f"Falha ao aquecer modelos: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _append_log(self, msg: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
@@ -497,16 +578,27 @@ class RobloxBotTesterApp:
                 self._events.put(("log", f"Você disse ({trans.latency_ms:.0f} ms, {trans.device}): "
                                   f"{trans.text or '(silêncio)'}"))
                 if echo and trans.text.strip():
-                    synth = self._tts.synthesize(f"Você disse: {trans.text}", output_path=wav_out)
-                    self._events.put(("wav", synth.audio_path))
-                    self._events.put(
-                        (
-                            "log",
-                            f"Eco Piper TTS: {synth.latency_ms:.0f} ms | "
-                            f"dur={synth.audio_duration_sec:.2f}s | RTF={synth.rtf:.3f}",
+                    reply = f"Você disse: {trans.text}"
+                    if self.stream_var.get():
+                        sr = self._tts.stream_play(reply)
+                        self._events.put(
+                            (
+                                "log",
+                                f"Eco Stream TTS: TTFA={sr.ttfa_ms:.0f} ms | "
+                                f"total={sr.total_ms:.0f} ms | chunks={sr.chunks}",
+                            )
                         )
-                    )
-                    play_wav(synth.audio_path)
+                    else:
+                        synth = self._tts.synthesize(reply, output_path=wav_out)
+                        self._events.put(("wav", synth.audio_path))
+                        self._events.put(
+                            (
+                                "log",
+                                f"Eco Piper TTS: {synth.latency_ms:.0f} ms | "
+                                f"dur={synth.audio_duration_sec:.2f}s | RTF={synth.rtf:.3f}",
+                            )
+                        )
+                        play_wav(synth.audio_path)
                 self._events.put(("done", "Pronto"))
             except Exception as exc:
                 self._events.put(("error", f"Falha no PTT: {exc}"))
@@ -524,17 +616,28 @@ class RobloxBotTesterApp:
 
         def worker() -> None:
             try:
-                synth = self._tts.synthesize(text, output_path=out)
-                self._events.put(("wav", synth.audio_path))
-                self._events.put(
-                    (
-                        "log",
-                        f"TTS OK ({synth.voice}, CPU): synth={synth.latency_ms:.1f} ms | "
-                        f"load={synth.load_ms:.0f} ms | dur={synth.audio_duration_sec:.2f}s | "
-                        f"RTF={synth.rtf:.3f}",
+                if self.stream_var.get():
+                    sr = self._tts.stream_play(text)
+                    self._events.put(
+                        (
+                            "log",
+                            f"TTS STREAM ({sr.voice}, CPU): TTFA={sr.ttfa_ms:.1f} ms | "
+                            f"total={sr.total_ms:.0f} ms | dur={sr.audio_duration_sec:.2f}s | "
+                            f"chunks={sr.chunks} | load={sr.load_ms:.0f} ms",
+                        )
                     )
-                )
-                play_wav(synth.audio_path)
+                else:
+                    synth = self._tts.synthesize(text, output_path=out)
+                    self._events.put(("wav", synth.audio_path))
+                    self._events.put(
+                        (
+                            "log",
+                            f"TTS OK ({synth.voice}, CPU): synth={synth.latency_ms:.1f} ms | "
+                            f"load={synth.load_ms:.0f} ms | dur={synth.audio_duration_sec:.2f}s | "
+                            f"RTF={synth.rtf:.3f}",
+                        )
+                    )
+                    play_wav(synth.audio_path)
                 self._events.put(("done", "Pronto"))
             except Exception as exc:
                 self._events.put(("error", f"Falha no TTS: {exc}"))

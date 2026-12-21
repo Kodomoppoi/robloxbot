@@ -12,7 +12,7 @@ from typing import Any
 from robloxbot.core.config import resolve_project_root
 from robloxbot.core.contracts import new_id
 from robloxbot.engines.voice.audio_io import wav_duration_sec
-from robloxbot.engines.voice.base import SynthesisResult
+from robloxbot.engines.voice.base import StreamResult, SynthesisResult
 
 PIPER_VOICES_BASE_URL = (
     "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/pt/pt_BR"
@@ -148,6 +148,48 @@ class PiperTTSProvider:
             load_ms=round(self._load_ms, 2),
         )
 
+    def stream_play(self, text: str) -> StreamResult:
+        """Sintetiza e reproduz chunk-a-chunk em memória, medindo TTFA real."""
+        import numpy as np
+        import sounddevice as sd
+
+        cleaned = text.strip()
+        if not cleaned:
+            raise ValueError("Texto vazio não pode ser sintetizado.")
+
+        voice = self._ensure_loaded()
+        sample_rate = int(getattr(voice.config, "sample_rate", 22050))
+        t0 = time.perf_counter()
+        ttfa_ms: float | None = None
+        chunks = 0
+        total_samples = 0
+
+        with sd.OutputStream(samplerate=sample_rate, channels=1, dtype="int16") as stream:
+            for chunk in voice.synthesize(cleaned):
+                raw = getattr(chunk, "audio_int16_bytes", b"")
+                if not raw:
+                    continue
+                samples = np.frombuffer(raw, dtype=np.int16).reshape(-1, 1)
+                if ttfa_ms is None:
+                    ttfa_ms = (time.perf_counter() - t0) * 1000.0
+                stream.write(samples)
+                chunks += 1
+                total_samples += samples.shape[0]
+
+        total_ms = (time.perf_counter() - t0) * 1000.0
+        duration = total_samples / float(sample_rate) if sample_rate > 0 else 0.0
+        return StreamResult(
+            voice=self.voice_name,
+            engine="piper",
+            device="cpu",
+            ttfa_ms=round(ttfa_ms if ttfa_ms is not None else total_ms, 2),
+            total_ms=round(total_ms, 2),
+            audio_duration_sec=round(duration, 3),
+            chunks=chunks,
+            sample_rate=sample_rate,
+            load_ms=round(self._load_ms, 2),
+        )
+
 
 class StubTTSProvider:
     """TTS fake para testes unitários offline sem modelo ONNX."""
@@ -175,5 +217,20 @@ class StubTTSProvider:
             latency_ms=1.0,
             audio_duration_sec=0.25,
             sample_rate=sample_rate,
+            load_ms=0.0,
+        )
+
+    def stream_play(self, text: str) -> StreamResult:
+        if not text.strip():
+            raise ValueError("Texto vazio não pode ser sintetizado.")
+        return StreamResult(
+            voice=self.voice_name,
+            engine="stub",
+            device="cpu",
+            ttfa_ms=1.0,
+            total_ms=2.0,
+            audio_duration_sec=0.25,
+            chunks=1,
+            sample_rate=16000,
             load_ms=0.0,
         )

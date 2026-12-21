@@ -57,6 +57,15 @@ def _cmd_tts(args: argparse.Namespace) -> int:
     settings = load_settings()
     voice_name = args.voice or settings.voice.tts.voice
     tts = PiperTTSProvider(voice_name=voice_name)
+    if args.stream:
+        sr = tts.stream_play(args.text)
+        print(
+            f"TTS STREAM OK | voice={sr.voice} | device={sr.device} "
+            f"| load={sr.load_ms:.0f}ms | TTFA={sr.ttfa_ms:.1f}ms "
+            f"| total={sr.total_ms:.1f}ms | dur={sr.audio_duration_sec:.2f}s "
+            f"| chunks={sr.chunks}"
+        )
+        return 0
     out = Path(args.output) if args.output else None
     result = tts.synthesize(args.text, output_path=out)
     print(
@@ -178,6 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tts.add_argument("--voice", default=None)
     p_tts.add_argument("--output", default=None)
     p_tts.add_argument("--play", action="store_true")
+    p_tts.add_argument("--stream", action="store_true", help="Toca direto em memória e mede TTFA.")
     p_tts.set_defaults(func=_cmd_tts)
 
     p_rt = sub.add_parser("roundtrip", help="Testa TTS -> STT ponta a ponta em PT-BR.")

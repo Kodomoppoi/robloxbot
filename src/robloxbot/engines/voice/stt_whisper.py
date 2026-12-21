@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,40 @@ from robloxbot.engines.voice.audio_io import DEFAULT_SAMPLE_RATE, wav_duration_s
 from robloxbot.engines.voice.base import TranscriptionResult
 
 logger = logging.getLogger(__name__)
+_CUDA_DLL_HANDLES: list[Any] = []
+_CUDA_DLLS_REGISTERED = False
+
+
+def _register_nvidia_dlls() -> list[str]:
+    """Registra pastas bin/ de nvidia-cublas-cu12 / nvidia-cudnn-cu12 no Windows."""
+    global _CUDA_DLLS_REGISTERED
+    if _CUDA_DLLS_REGISTERED:
+        return []
+    _CUDA_DLLS_REGISTERED = True
+
+    if os.name != "nt":
+        return []
+
+    nvidia_root = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+    if not nvidia_root.is_dir():
+        return []
+
+    added: list[str] = []
+    for sub in sorted(nvidia_root.iterdir()):
+        bin_dir = sub / "bin"
+        if not bin_dir.is_dir():
+            continue
+        path_str = str(bin_dir)
+        added.append(path_str)
+        if hasattr(os, "add_dll_directory"):
+            try:
+                _CUDA_DLL_HANDLES.append(os.add_dll_directory(path_str))
+            except OSError:
+                pass
+        cur_path = os.environ.get("PATH", "")
+        if path_str.lower() not in cur_path.lower():
+            os.environ["PATH"] = f"{path_str};{cur_path}" if cur_path else path_str
+    return added
 
 
 def _load_wav_16k_mono(audio_path: Path) -> Any:
@@ -75,6 +111,7 @@ class FasterWhisperSTTProvider:
 
         from faster_whisper import WhisperModel
 
+        _register_nvidia_dlls()
         self.models_dir.mkdir(parents=True, exist_ok=True)
         last_error: Exception | None = None
 
