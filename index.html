@@ -594,8 +594,9 @@
       "slug": "robloxbot",
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
-      "currentPhase": 0,
-      "currentTag": "v0.0.1-docs",
+      "currentPhase": 1,
+      "currentTag": "v0.1.0-core",
+      "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
       "goal": "Construir um bot autônomo modular para Roblox (NPC R15 em experiência própria no Roblox Studio) evoluindo em checkpoints pequenos e testáveis, usando apenas execução local, modelos open-weight e o ecossistema Google — com custo extra $0,00.",
@@ -673,16 +674,16 @@
       {
         "id": 1,
         "tag": "v0.1.0-core",
-        "status": "next",
+        "status": "done",
         "title": "Core, Contratos & Trava de Custo",
-        "scope": ".venv isolado, pyproject.toml, config.py, contracts.py (Pydantic), event_bus.py, budget_guard.py (teto $0.00 extra), settings.example.yaml e personas/default.yaml.",
-        "acceptance": "pytest verde validando schemas, pub/sub do EventBus e hard-stop do budget_guard acima de DAILY_USD_CAP=0.00.",
-        "commits": ["feat(core): contracts, event bus and budget guard"]
+        "scope": ".venv isolado, pyproject.toml, config.py (dotenv_values puro), contracts.py (Pydantic), event_bus.py, budget_guard.py (teto $0.00 extra), diagnostics.py (CLI robloxbot-diag), settings.example.yaml e personas/default.yaml.",
+        "acceptance": "pytest 18/18 verde (1.44s), ruff clean e robloxbot-diag PASS validando schemas, EventBus, hard-stop de $0.00 e regras do .gitignore.",
+        "commits": ["chore: add MIT license", "feat(core): contracts, config, event bus, budget guard and diagnostics"]
       },
       {
         "id": 2,
         "tag": "v0.2.0-voice",
-        "status": "planned",
+        "status": "next",
         "title": "Motor de Voz Local (STT + TTS)",
         "scope": "STT faster-whisper (Push-to-Talk) + TTS piper-tts em CPU (interface pronta para testar kokoro depois) + CLI de teste isolado medindo latência.",
         "acceptance": "Falar 5s em PT-BR → transcrever localmente → gerar e reproduzir áudio local com latências registradas no index.html.",
@@ -805,8 +806,16 @@
         "phase": "Fase 0",
         "tag": "v0.0.1-docs",
         "result": "Concluído",
-        "summary": "Documentação viva amadeirada, README, .gitignore blindado para repo público, .env.example e repositório Git inicializado.",
-        "metrics": "Custo: $0,00 | Erros JSON: 0 | Dependências externas: 0"
+        "summary": "Documentação viva amadeirada, README, .gitignore blindado para repo público, .env.example e publicação em https://github.com/Kodomoppoi/robloxbot.",
+        "metrics": "Custo: $0,00 | Erros JSON: 0 | External refs: 0 | Console errors: 0"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 1",
+        "tag": "v0.1.0-core",
+        "result": "Concluído",
+        "summary": "Núcleo robloxbot.core (.venv, LICENSE MIT, contracts, config sem poluir os.environ via dotenv_values, EventBus, BudgetGuard $0.00, CLI robloxbot-diag). Bug real capturado pelos testes: load_dotenv vazava DAILY_USD_CAP entre testes -> corrigido com dotenv_values puro.",
+        "metrics": "pytest: 18/18 (1.44s) | ruff: 0 erros | smoke test: PASS | GPU: RTX 3060 12GB | E: 68.2 GB livres | Custo: $0,00"
       }
     ],
     "decisionBenchmarkTemplate": [
@@ -828,7 +837,7 @@
         "Documentação viva autocontida que serve simultaneamente como spec legível por I.A. e narrativa de portfólio.",
         "Evolução disciplinada por checkpoints verificáveis, testes offline e tags semânticas no Git."
       ],
-      "nextStep": "Fase 1 (v0.1.0-core): criar ambiente virtual .venv, contratos Pydantic, EventBus assíncrono, budget_guard travado em $0,00 e suíte pytest inicial."
+      "nextStep": "Fase 2 (v0.2.0-voice): instalar dependências de voz no .venv (faster-whisper + piper-tts + sounddevice), implementar STT Push-to-Talk e TTS local em CPU e criar CLI/checkpoint de teste de voz medindo latências reais em PT-BR."
     }
   }
   </script>
