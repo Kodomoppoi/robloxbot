@@ -1,0 +1,659 @@
+"""Painel visual executável (tkinter) em tema amadeirado leve para testes das fases."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import queue
+import threading
+import tkinter as tk
+import webbrowser
+from datetime import datetime
+from pathlib import Path
+from tkinter import messagebox, scrolledtext, ttk
+from typing import Any
+
+from robloxbot import __version__
+from robloxbot.core.config import load_settings, resolve_project_root
+from robloxbot.core.diagnostics import collect_diagnostics
+from robloxbot.engines.voice.audio_io import (
+    AudioDeviceInfo,
+    PushToTalkRecorder,
+    list_audio_devices,
+    play_wav,
+)
+from robloxbot.engines.voice.cli import text_similarity
+from robloxbot.engines.voice.stt_whisper import FasterWhisperSTTProvider
+from robloxbot.engines.voice.tts_piper import PiperTTSProvider
+
+# Paleta amadeirada Freijó (combinando com index.html)
+PALETTE = {
+    "bg": "#f6f0e7",
+    "surface": "#fbf7f1",
+    "surface_alt": "#efe6d8",
+    "border": "#d7c3aa",
+    "text": "#2b1e14",
+    "muted": "#674e3a",
+    "accent": "#8a532a",
+    "accent_hover": "#6e3f1d",
+    "accent_fg": "#fbf7f1",
+    "moss": "#4d6340",
+    "moss_bg": "#e2e9dc",
+    "clay": "#9e4736",
+    "clay_bg": "#f2dfd9",
+}
+
+
+class RobloxBotTesterApp:
+    """Janela desktop leve que agrega testadores visuais de cada fase concluída."""
+
+    def __init__(self, root: tk.Tk, *, autoload_devices: bool = True) -> None:
+        self.root = root
+        self.root.title(f"Roblox Autonomous Bot — Testador Visual v{__version__}")
+        self.root.geometry("920x660")
+        self.root.minsize(780, 560)
+        self.root.configure(bg=PALETTE["bg"])
+
+        self.project_root = resolve_project_root()
+        self.settings = load_settings()
+        self.tmp_dir = self.project_root / "tmp_audio"
+        self.tmp_dir.mkdir(parents=True, exist_ok=True)
+
+        self._events: queue.Queue[tuple[str, Any]] = queue.Queue()
+        self._busy = False
+        self._recorder = PushToTalkRecorder()
+        self._tts = PiperTTSProvider(voice_name=self.settings.voice.tts.voice)
+        self._stt = FasterWhisperSTTProvider(
+            model_size=self.settings.voice.stt.model_size,
+            device=self.settings.voice.stt.device,
+        )
+        self._input_devices: list[AudioDeviceInfo] = []
+        self._last_wav: Path | None = None
+        self._last_diag: dict[str, Any] | None = None
+
+        self._configure_styles()
+        self._build_layout()
+        if autoload_devices:
+            self.refresh_devices()
+        self._poll_events()
+
+    def _configure_styles(self) -> None:
+        style = ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+
+        style.configure("TFrame", background=PALETTE["bg"])
+        style.configure("Card.TFrame", background=PALETTE["surface"], relief="solid", borderwidth=1)
+        style.configure("Alt.TFrame", background=PALETTE["surface_alt"])
+        style.configure(
+            "TLabel",
+            background=PALETTE["bg"],
+            foreground=PALETTE["text"],
+            font=("Segoe UI", 10),
+        )
+        style.configure(
+            "Card.TLabel",
+            background=PALETTE["surface"],
+            foreground=PALETTE["text"],
+            font=("Segoe UI", 10),
+        )
+        style.configure(
+            "Muted.TLabel",
+            background=PALETTE["surface"],
+            foreground=PALETTE["muted"],
+            font=("Segoe UI", 9),
+        )
+        style.configure(
+            "Title.TLabel",
+            background=PALETTE["surface"],
+            foreground=PALETTE["text"],
+            font=("Georgia", 15, "bold"),
+        )
+        style.configure(
+            "Section.TLabel",
+            background=PALETTE["surface"],
+            foreground=PALETTE["text"],
+            font=("Georgia", 11, "bold"),
+        )
+        style.configure(
+            "Primary.TButton",
+            background=PALETTE["accent"],
+            foreground=PALETTE["accent_fg"],
+            font=("Segoe UI", 10, "bold"),
+            padding=(14, 8),
+            borderwidth=0,
+        )
+        style.map(
+            "Primary.TButton",
+            background=[("active", PALETTE["accent_hover"]), ("disabled", PALETTE["border"])],
+        )
+        style.configure(
+            "Record.TButton",
+            background=PALETTE["clay"],
+            foreground=PALETTE["accent_fg"],
+            font=("Segoe UI", 11, "bold"),
+            padding=(18, 12),
+            borderwidth=0,
+        )
+        style.map(
+            "Record.TButton",
+            background=[("active", "#803628"), ("disabled", PALETTE["border"])],
+        )
+        style.configure(
+            "Soft.TButton",
+            background=PALETTE["surface_alt"],
+            foreground=PALETTE["text"],
+            font=("Segoe UI", 9, "bold"),
+            padding=(10, 6),
+        )
+        style.map("Soft.TButton", background=[("active", PALETTE["border"])])
+        style.configure(
+            "TNotebook",
+            background=PALETTE["bg"],
+            borderwidth=0,
+        )
+        style.configure(
+            "TNotebook.Tab",
+            background=PALETTE["surface_alt"],
+            foreground=PALETTE["muted"],
+            font=("Segoe UI", 10, "bold"),
+            padding=(14, 7),
+        )
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", PALETTE["accent"])],
+            foreground=[("selected", PALETTE["accent_fg"])],
+        )
+        style.configure(
+            "Card.TCheckbutton",
+            background=PALETTE["surface"],
+            foreground=PALETTE["text"],
+            font=("Segoe UI", 9),
+        )
+
+    def _build_layout(self) -> None:
+        container = ttk.Frame(self.root, padding=14)
+        container.pack(fill="both", expand=True)
+
+        # ---- Cabeçalho ----
+        header = ttk.Frame(container, style="Card.TFrame", padding=14)
+        header.pack(fill="x", pady=(0, 10))
+
+        left = ttk.Frame(header, style="Card.TFrame")
+        left.pack(side="left", fill="x", expand=True)
+        ttk.Label(left, text="Roblox Autonomous Bot — Testador Visual", style="Title.TLabel").pack(
+            anchor="w"
+        )
+        ttk.Label(
+            left,
+            text=(
+                f"v{__version__} · Custo Extra: ${self.settings.budget.daily_usd_cap:.2f} "
+                f"· STT: {self.settings.voice.stt.model_size} "
+                f"· TTS: {self.settings.voice.tts.voice}"
+            ),
+            style="Muted.TLabel",
+        ).pack(anchor="w", pady=(2, 0))
+
+        self.status_var = tk.StringVar(value="Pronto")
+        self.status_badge = tk.Label(
+            header,
+            textvariable=self.status_var,
+            bg=PALETTE["moss_bg"],
+            fg=PALETTE["moss"],
+            font=("Segoe UI", 9, "bold"),
+            padx=12,
+            pady=5,
+            relief="flat",
+        )
+        self.status_badge.pack(side="right", padx=(10, 0))
+
+        # ---- Abas ----
+        self.notebook = ttk.Notebook(container)
+        self.notebook.pack(fill="both", expand=True)
+
+        self.voice_tab = ttk.Frame(self.notebook, padding=6)
+        self.diag_tab = ttk.Frame(self.notebook, padding=6)
+        self.notebook.add(self.voice_tab, text="Voz Local (Fase 2)")
+        self.notebook.add(self.diag_tab, text="Diagnóstico & Segurança (Fase 1)")
+
+        self._build_voice_tab()
+        self._build_diag_tab()
+
+        # ---- Rodapé ----
+        footer = ttk.Frame(container, padding=(2, 8, 2, 0))
+        footer.pack(fill="x")
+        ttk.Button(
+            footer,
+            text="Abrir index.html (Documentação)",
+            style="Soft.TButton",
+            command=self._open_docs,
+        ).pack(side="left")
+        ttk.Button(
+            footer,
+            text="Abrir pasta tmp_audio",
+            style="Soft.TButton",
+            command=self._open_tmp_audio,
+        ).pack(side="left", padx=(8, 0))
+        tk.Label(
+            footer,
+            text="100% local · zero terceiros · modelos fora do Git",
+            bg=PALETTE["bg"],
+            fg=PALETTE["muted"],
+            font=("Segoe UI", 9),
+        ).pack(side="right")
+
+    def _build_voice_tab(self) -> None:
+        # Card 1: Push-to-Talk (microfone real)
+        ptt_card = ttk.Frame(self.voice_tab, style="Card.TFrame", padding=14)
+        ptt_card.pack(fill="x", pady=(4, 10))
+        ttk.Label(
+            ptt_card,
+            text="1. Push-to-Talk (Seu Microfone -> Whisper STT -> Piper TTS)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+
+        row_mic = ttk.Frame(ptt_card, style="Card.TFrame")
+        row_mic.pack(fill="x", pady=(8, 10))
+        ttk.Label(row_mic, text="Microfone:", style="Card.TLabel").pack(side="left")
+        self.mic_var = tk.StringVar()
+        self.mic_combo = ttk.Combobox(
+            row_mic, textvariable=self.mic_var, state="readonly", width=54
+        )
+        self.mic_combo.pack(side="left", padx=(8, 8), fill="x", expand=True)
+        ttk.Button(
+            row_mic, text="Atualizar", style="Soft.TButton", command=self.refresh_devices
+        ).pack(side="left")
+
+        row_btn = ttk.Frame(ptt_card, style="Card.TFrame")
+        row_btn.pack(fill="x")
+        self.ptt_btn = ttk.Button(
+            row_btn,
+            text="●  Começar Gravação (Push-to-Talk)",
+            style="Record.TButton",
+            command=self._toggle_ptt,
+        )
+        self.ptt_btn.pack(side="left")
+
+        self.echo_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            row_btn,
+            text="Ecoar transcrição em voz (Piper TTS)",
+            variable=self.echo_var,
+            style="Card.TCheckbutton",
+        ).pack(side="left", padx=(14, 0))
+
+        # Card 2: TTS direto & Roundtrip
+        tts_card = ttk.Frame(self.voice_tab, style="Card.TFrame", padding=14)
+        tts_card.pack(fill="x", pady=(0, 10))
+        ttk.Label(
+            tts_card,
+            text="2. Testar Voz Piper (TTS) ou Roundtrip Automático (TTS -> STT)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+
+        self.text_var = tk.StringVar(value="Olá, tudo bem por aí? Eu sou o bot do Roblox!")
+        entry = ttk.Entry(tts_card, textvariable=self.text_var, font=("Segoe UI", 10))
+        entry.pack(fill="x", pady=(8, 10))
+
+        actions = ttk.Frame(tts_card, style="Card.TFrame")
+        actions.pack(fill="x")
+        self.btn_speak = ttk.Button(
+            actions,
+            text="Falar Texto (Piper TTS)",
+            style="Primary.TButton",
+            command=self._run_tts_only,
+        )
+        self.btn_speak.pack(side="left")
+        self.btn_roundtrip = ttk.Button(
+            actions,
+            text="Rodar Roundtrip (TTS -> STT)",
+            style="Soft.TButton",
+            command=self._run_roundtrip,
+        )
+        self.btn_roundtrip.pack(side="left", padx=(8, 0))
+        self.btn_replay = ttk.Button(
+            actions,
+            text="Reproduzir Último Áudio",
+            style="Soft.TButton",
+            command=self._replay_last,
+            state="disabled",
+        )
+        self.btn_replay.pack(side="left", padx=(8, 0))
+
+        # Card 3: Log & Métricas ao vivo
+        log_card = ttk.Frame(self.voice_tab, style="Card.TFrame", padding=12)
+        log_card.pack(fill="both", expand=True)
+        head = ttk.Frame(log_card, style="Card.TFrame")
+        head.pack(fill="x")
+        ttk.Label(head, text="Resultados & Métricas da Sessão", style="Section.TLabel").pack(
+            side="left"
+        )
+        ttk.Button(head, text="Limpar", style="Soft.TButton", command=self._clear_log).pack(
+            side="right"
+        )
+        self.log_box = scrolledtext.ScrolledText(
+            log_card,
+            height=9,
+            bg="#231912",
+            fg="#f0e4d4",
+            insertbackground="#f0e4d4",
+            font=("Consolas", 9),
+            relief="flat",
+            wrap="word",
+        )
+        self.log_box.pack(fill="both", expand=True, pady=(8, 0))
+        self._append_log("Pronto! Use Push-to-Talk, Falar Texto ou Roundtrip para testar.")
+
+    def _build_diag_tab(self) -> None:
+        card = ttk.Frame(self.diag_tab, style="Card.TFrame", padding=14)
+        card.pack(fill="both", expand=True, pady=4)
+
+        top = ttk.Frame(card, style="Card.TFrame")
+        top.pack(fill="x", pady=(0, 10))
+        ttk.Label(
+            top,
+            text="Diagnóstico Local (Hardware, Git, Segurança & BudgetGuard)",
+            style="Section.TLabel",
+        ).pack(side="left")
+        self.btn_diag = ttk.Button(
+            top,
+            text="Executar Diagnóstico",
+            style="Primary.TButton",
+            command=self._run_diagnostics,
+        )
+        self.btn_diag.pack(side="right")
+        self.btn_copy_diag = ttk.Button(
+            top,
+            text="Copiar JSON",
+            style="Soft.TButton",
+            command=self._copy_diag_json,
+            state="disabled",
+        )
+        self.btn_copy_diag.pack(side="right", padx=(0, 8))
+
+        self.diag_box = scrolledtext.ScrolledText(
+            card,
+            bg="#231912",
+            fg="#f0e4d4",
+            font=("Consolas", 9),
+            relief="flat",
+            wrap="word",
+        )
+        self.diag_box.pack(fill="both", expand=True)
+        self.diag_box.insert(
+            "end",
+            "Clique em 'Executar Diagnóstico' para validar Python/.venv, GPU, disco, "
+            "Roblox Studio, segurança do .gitignore e smoke test FinOps ($0.00).\n",
+        )
+
+    # ---------------- UTILITÁRIOS ----------------
+    def _set_status(self, text: str, kind: str = "ok") -> None:
+        self.status_var.set(text)
+        if kind == "busy":
+            self.status_badge.configure(bg="#ead9c5", fg=PALETTE["accent"])
+        elif kind == "rec":
+            self.status_badge.configure(bg=PALETTE["clay_bg"], fg=PALETTE["clay"])
+        elif kind == "err":
+            self.status_badge.configure(bg=PALETTE["clay_bg"], fg=PALETTE["clay"])
+        else:
+            self.status_badge.configure(bg=PALETTE["moss_bg"], fg=PALETTE["moss"])
+
+    def _set_busy(self, busy: bool) -> None:
+        self._busy = busy
+        state = "disabled" if busy else "normal"
+        self.btn_speak.configure(state=state)
+        self.btn_roundtrip.configure(state=state)
+        self.btn_diag.configure(state=state)
+        if not self._recorder.is_recording:
+            self.ptt_btn.configure(state=state)
+
+    def _append_log(self, msg: str) -> None:
+        ts = datetime.now().strftime("%H:%M:%S")
+        self.log_box.insert("end", f"[{ts}] {msg}\n")
+        self.log_box.see("end")
+
+    def _clear_log(self) -> None:
+        self.log_box.delete("1.0", "end")
+
+    def _open_docs(self) -> None:
+        index_path = self.project_root / "index.html"
+        if index_path.is_file():
+            webbrowser.open(index_path.as_uri())
+        else:
+            messagebox.showwarning("Aviso", f"Arquivo não encontrado: {index_path}")
+
+    def _open_tmp_audio(self) -> None:
+        self.tmp_dir.mkdir(parents=True, exist_ok=True)
+        webbrowser.open(self.tmp_dir.as_uri())
+
+    def refresh_devices(self) -> None:
+        try:
+            all_devs = list_audio_devices()
+            self._input_devices = [d for d in all_devs if d.max_input_channels > 0]
+            labels = [
+                f"[{d.index}] {d.name} ({int(d.default_samplerate)} Hz)"
+                for d in self._input_devices
+            ]
+            self.mic_combo["values"] = labels
+            if labels and not self.mic_var.get():
+                # Prioriza microfone real (evita mapeador genérico se existir)
+                preferred = next(
+                    (i for i, d in enumerate(self._input_devices) if "WO Mic" in d.name),
+                    0,
+                )
+                self.mic_combo.current(preferred)
+            self._append_log(f"Microfones detectados: {len(self._input_devices)}")
+        except Exception as exc:
+            self._append_log(f"Erro ao listar microfones: {exc}")
+
+    def _selected_mic_index(self) -> int | None:
+        idx = self.mic_combo.current()
+        if 0 <= idx < len(self._input_devices):
+            return self._input_devices[idx].index
+        return None
+
+    # ---------------- AÇÕES DE VOZ ----------------
+    def _toggle_ptt(self) -> None:
+        if self._recorder.is_recording:
+            self._stop_ptt_and_process()
+            return
+        if self._busy:
+            return
+        try:
+            self._recorder = PushToTalkRecorder(device=self._selected_mic_index())
+            self._recorder.start()
+            self.ptt_btn.configure(text="■  Parar e Transcrever")
+            self.btn_speak.configure(state="disabled")
+            self.btn_roundtrip.configure(state="disabled")
+            self._set_status("Gravando...", "rec")
+            self._append_log("Gravação iniciada. Fale e clique em 'Parar e Transcrever'.")
+        except Exception as exc:
+            self._set_status("Erro de mic", "err")
+            self._append_log(f"ERRO ao abrir microfone: {exc}")
+
+    def _stop_ptt_and_process(self) -> None:
+        wav_in = self.tmp_dir / "gui_ptt_input.wav"
+        try:
+            _, rec_dur = self._recorder.stop(wav_in)
+        except Exception as exc:
+            self.ptt_btn.configure(text="●  Começar Gravação (Push-to-Talk)")
+            self._set_busy(False)
+            self._set_status("Erro de áudio", "err")
+            self._append_log(f"ERRO ao parar gravação: {exc}")
+            return
+
+        self.ptt_btn.configure(text="●  Começar Gravação (Push-to-Talk)")
+        self._set_busy(True)
+        self._set_status("Transcrevendo...", "busy")
+        self._append_log(f"Áudio capturado ({rec_dur:.2f}s). Transcrevendo com Whisper...")
+        echo = self.echo_var.get()
+        wav_out = self.tmp_dir / "gui_ptt_echo.wav"
+
+        def worker() -> None:
+            try:
+                trans = self._stt.transcribe(wav_in, language="pt")
+                self._events.put(("log", f"Você disse ({trans.latency_ms:.0f} ms, {trans.device}): "
+                                  f"{trans.text or '(silêncio)'}"))
+                if echo and trans.text.strip():
+                    synth = self._tts.synthesize(f"Você disse: {trans.text}", output_path=wav_out)
+                    self._events.put(("wav", synth.audio_path))
+                    self._events.put(
+                        (
+                            "log",
+                            f"Eco Piper TTS: {synth.latency_ms:.0f} ms | "
+                            f"dur={synth.audio_duration_sec:.2f}s | RTF={synth.rtf:.3f}",
+                        )
+                    )
+                    play_wav(synth.audio_path)
+                self._events.put(("done", "Pronto"))
+            except Exception as exc:
+                self._events.put(("error", f"Falha no PTT: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _run_tts_only(self) -> None:
+        text = self.text_var.get().strip()
+        if not text:
+            messagebox.showinfo("Aviso", "Digite uma frase para o bot falar.")
+            return
+        self._set_busy(True)
+        self._set_status("Sintetizando...", "busy")
+        out = self.tmp_dir / "gui_tts.wav"
+
+        def worker() -> None:
+            try:
+                synth = self._tts.synthesize(text, output_path=out)
+                self._events.put(("wav", synth.audio_path))
+                self._events.put(
+                    (
+                        "log",
+                        f"TTS OK ({synth.voice}, CPU): synth={synth.latency_ms:.1f} ms | "
+                        f"load={synth.load_ms:.0f} ms | dur={synth.audio_duration_sec:.2f}s | "
+                        f"RTF={synth.rtf:.3f}",
+                    )
+                )
+                play_wav(synth.audio_path)
+                self._events.put(("done", "Pronto"))
+            except Exception as exc:
+                self._events.put(("error", f"Falha no TTS: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _run_roundtrip(self) -> None:
+        text = self.text_var.get().strip()
+        if not text:
+            messagebox.showinfo("Aviso", "Digite uma frase para o roundtrip TTS -> STT.")
+            return
+        self._set_busy(True)
+        self._set_status("Roundtrip...", "busy")
+        out = self.tmp_dir / "gui_roundtrip.wav"
+
+        def worker() -> None:
+            try:
+                synth = self._tts.synthesize(text, output_path=out)
+                self._events.put(("wav", synth.audio_path))
+                trans = self._stt.transcribe(synth.audio_path, language="pt")
+                sim = text_similarity(text, trans.text)
+                self._events.put(
+                    (
+                        "log",
+                        f"ROUNDTRIP {sim * 100:.1f}% | Original: '{text}' | "
+                        f"Transcrito: '{trans.text}' | TTS={synth.latency_ms:.0f}ms "
+                        f"(RTF {synth.rtf:.3f}) | STT={trans.latency_ms:.0f}ms ({trans.device})",
+                    )
+                )
+                play_wav(synth.audio_path)
+                self._events.put(("done", "Pronto"))
+            except Exception as exc:
+                self._events.put(("error", f"Falha no Roundtrip: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _replay_last(self) -> None:
+        if not self._last_wav or not self._last_wav.is_file():
+            return
+        wav = self._last_wav
+
+        def worker() -> None:
+            try:
+                play_wav(wav)
+            except Exception as exc:
+                self._events.put(("error", f"Erro ao reproduzir: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    # ---------------- AÇÕES DE DIAGNÓSTICO ----------------
+    def _run_diagnostics(self) -> None:
+        self._set_busy(True)
+        self._set_status("Diagnosticando...", "busy")
+
+        def worker() -> None:
+            try:
+                report = collect_diagnostics()
+                self._events.put(("diag", report))
+                self._events.put(("done", "Diagnóstico OK"))
+            except Exception as exc:
+                self._events.put(("error", f"Falha no diagnóstico: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _copy_diag_json(self) -> None:
+        if not self._last_diag:
+            return
+        raw = json.dumps(self._last_diag, indent=2, ensure_ascii=False)
+        self.root.clipboard_clear()
+        self.root.clipboard_append(raw)
+        self._set_status("JSON copiado", "ok")
+
+    # ---------------- LOOP DE EVENTOS ----------------
+    def _poll_events(self) -> None:
+        while True:
+            try:
+                kind, payload = self._events.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "log":
+                self._append_log(str(payload))
+            elif kind == "wav":
+                self._last_wav = Path(payload)
+                self.btn_replay.configure(state="normal")
+            elif kind == "diag":
+                self._last_diag = payload
+                self.btn_copy_diag.configure(state="normal")
+                self.diag_box.delete("1.0", "end")
+                self.diag_box.insert("end", json.dumps(payload, indent=2, ensure_ascii=False))
+            elif kind == "error":
+                self._append_log(f"ERRO: {payload}")
+                self._set_busy(False)
+                self._set_status("Erro", "err")
+            elif kind == "done":
+                self._set_busy(False)
+                self._set_status(str(payload), "ok")
+        self.root.after(80, self._poll_events)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Testador visual executável (tkinter).")
+    parser.add_argument(
+        "--smoke-test",
+        action="store_true",
+        help="Inicializa a janela, valida widgets e fecha automaticamente.",
+    )
+    args = parser.parse_args(argv)
+
+    root = tk.Tk()
+    app = RobloxBotTesterApp(root, autoload_devices=not args.smoke_test)
+    if args.smoke_test:
+        root.update_idletasks()
+        assert app.notebook.index("end") == 2
+        root.destroy()
+        print("GUI_SMOKE_OK")
+        return 0
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

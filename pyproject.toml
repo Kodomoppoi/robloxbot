@@ -31,6 +31,7 @@ voice = [
 [project.scripts]
 robloxbot-diag = "robloxbot.core.diagnostics:main"
 robloxbot-voice = "robloxbot.engines.voice.cli:main"
+robloxbot-gui = "robloxbot.ui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
