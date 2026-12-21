@@ -50,7 +50,7 @@ def build_provider(name: str, settings: AppSettings) -> LLMProvider:
     if key in {"colab", "ollama", "remote"}:
         return OpenAICompatLLMProvider(
             base_url=settings.cloud.worker_url,
-            model_name="llama-3.2-3b-instruct",
+            model_name="llama3.2:3b",
             timeout_sec=settings.cloud.timeout_sec,
             enabled=settings.cloud.enabled,
         )

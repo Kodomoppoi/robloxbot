@@ -44,7 +44,7 @@ cloud:
   # Worker opcional Google Colab (OFF por padrão)
   enabled: false
   worker_url: ""
-  timeout_sec: 15
+  timeout_sec: 45
 
 bridge:
   host: "127.0.0.1"

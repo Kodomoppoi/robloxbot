@@ -71,6 +71,13 @@ class RobloxBotTesterApp:
             device=self.settings.voice.stt.device,
         )
         self._response = ResponseEngine(self.settings)
+        # Se Colab estiver ligado no .env e não houver chave Gemini, pré-seleciona Colab!
+        if (
+            self.settings.cloud.enabled
+            and self.settings.cloud.worker_url
+            and not self.settings.has_gemini_api_key()
+        ):
+            self._response.set_provider("colab")
         self._chat_ptt_active = False
         self._input_devices: list[AudioDeviceInfo] = []
         self._output_devices: list[AudioDeviceInfo] = []
@@ -285,7 +292,7 @@ class RobloxBotTesterApp:
         row = ttk.Frame(cfg_card, style="Card.TFrame")
         row.pack(fill="x", pady=(8, 4))
         ttk.Label(row, text="Provedor:", style="Card.TLabel").pack(side="left")
-        self.chat_provider_var = tk.StringVar(value=self.settings.response.provider)
+        self.chat_provider_var = tk.StringVar(value=self._response.provider.provider_name)
         prov_combo = ttk.Combobox(
             row,
             textvariable=self.chat_provider_var,
