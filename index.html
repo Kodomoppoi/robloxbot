@@ -595,7 +595,7 @@
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
       "currentPhase": 3,
-      "currentTag": "v0.3.2-colab-live",
+      "currentTag": "v0.3.3-perf-diag",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -892,6 +892,14 @@
         "result": "Concluído",
         "summary": "Colab Pro Tesla T4 (15360 MiB) conectado ao vivo com llama3.2:3b Q4_K_M (2.72 GB na VRAM da T4, 0 bytes LLM no PC). Correções reais: (1) zstd ausente no Colab; (2) 403 Forbidden do Ollama -> --http-host-header=localhost:11434 no cloudflared; (3) OLLAMA_FLASH_ATTENTION=0 + warmup keep_alive=-1 (cold-load caiu de 82s para 44s); (4) nome de modelo llama3.2:3b; (5) GUI pré-seleciona Colab automaticamente quando ativo no .env.",
         "metrics": "TTFT Colab T4 (3 turnos): 325/316/293 ms | Total: 817/742/746 ms | E2E estimado (STT+TTFT+TTFA): ~504–554 ms | Custo extra: $0,00"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 3.3",
+        "tag": "v0.3.3-perf-diag",
+        "result": "Concluído",
+        "summary": "OpenAICompatLLMProvider refatorado com httpx.Client persistente (keep-alive HTTP) + keep_alive=-1 + warmup(). Criado gerador automático robloxbot-bench (reports/latest.html + latest.json, SVG de decomposição, comparação antes/depois e agregação de logs/usage.jsonl) + botões na aba Diagnóstico da GUI.",
+        "metrics": "STT p50: 191.4 ms (cuda, +686 MiB) | TTS p50: 140 ms | Rede Colab RTT: frio 1244 ms / quente 220 ms | LLM T4 TTFT p50: 308.9 ms (~89 ms compute + 220 ms rede!) | Total p50: 789.6 ms (vs 6219 ms outlier) | pytest: 42/42"
       }
     ],
     "decisionBenchmarkTemplate": [
