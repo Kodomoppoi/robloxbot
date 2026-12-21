@@ -594,8 +594,8 @@
       "slug": "robloxbot",
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
-      "currentPhase": 3,
-      "currentTag": "v0.3.3-perf-diag",
+      "currentPhase": 4,
+      "currentTag": "v0.4.0-decision",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -702,16 +702,16 @@
       {
         "id": 4,
         "tag": "v0.4.0-decision",
-        "status": "next",
+        "status": "done",
         "title": "Decisão Rápida (System 1) & Benchmark PT-BR",
-        "scope": "Interface DecisionEngine + RuleEngine (< 1 ms) + suite benchmarks/decision_ptbr.py comparando Laya vs GLiNER2.5-Decide (CPU, 0 VRAM) e opção Google gemini-decision-1.",
-        "acceptance": "Tabela real de acurácia, latência e RAM publicada no index.html definindo o motor padrão.",
-        "commits": ["feat(decision): rule engine and open-model benchmark"]
+        "scope": "DecisionEngine + RuleEngine (< 1 ms, 0 MB download, 0 VRAM) + QuickReplyCache (persona quick_replies + cache dinâmico LRU) + adaptadores opcionais (Laya, GLiNER2.5-Decide, gemini-decision-1 sem auto-download) + fast-path e callback on_decision no ResponseEngine + CLI robloxbot-decide + benchmark PT-BR 36 frases + nova aba Decisão Rápida na GUI.",
+        "acceptance": "pytest 49/49 (1.97s), ruff 0, GUI_SMOKE_OK (4 abas), RuleEngine 100% nas 36 frases (armadilhas 100%), p50=0.0309 ms, RAM +5.8 KB. Sessão 12 turnos (p50 estável Colab T4): 994→498 ms (1.99×, LLM 12→4). A/B real ao vivo 6 turnos: 8758.5→1696.5 ms (5.16× c/ jitter).",
+        "commits": ["feat(decision): rule engine, quick-reply cache, optional adapters and GUI tab", "docs: record Phase 4 benchmarks, ADR-010 and v0.4.0-decision"]
       },
       {
         "id": 5,
         "tag": "v0.5.0-behavior",
-        "status": "planned",
+        "status": "next",
         "title": "Personalidade & Motor de Reações",
         "scope": "Carregador persona.yaml (PT-BR, amigável/bem-humorado) + máquina de estados emocional (idle, curious, happy, surprised, annoyed, thinking), gatilhos, cooldowns e decaimento.",
         "acceptance": "Mesmo input produz respostas distintas ao trocar persona.yaml; testes determinísticos de transição e cooldown verdes.",
@@ -826,6 +826,15 @@
         "decision": "Implementar ResponseEngine com GeminiLLMProvider (google-genai 3.12, Interactions API streaming, store=False), OpenAICompatLLMProvider apontando para cloud/colab_llama_server.ipynb (Llama 3.2 3B rodando só na VM do Colab) e fallback LocalStubLLMProvider, recortando frases ao vivo via SentenceBuffer -> Piper stream.",
         "rejected": "Baixar Ollama/llama.cpp + arquivos .gguf localmente no disco E:.",
         "tradeoff": "Preserva 100% do disco/VRAM local; latência real depende da rede (Gemini ~250–600 ms TTFT; Colab adiciona túnel e desconecta ocioso)."
+      },
+      {
+        "id": "ADR-010",
+        "title": "Fast-path System 1 (RuleEngine + QuickReplyCache) antes do LLM em nuvem",
+        "status": "Aceita",
+        "context": "Mesmo com keep-alive HTTP no Colab T4, toda chamada remota paga piso físico de rede (~229 ms RTT) mais picos ocasionais (1.5–3.2 s).",
+        "decision": "Executar RuleEngine PT-BR em CPU (p50=0.03 ms, 0 VRAM, 0 MB download) antes do LLM com filtro anti-armadilha (frases compostas com pergunta sempre vão ao LLM), servindo quick_replies da persona e cache dinâmico LRU para repetições exatas, além de disparar callback on_decision imediatamente.",
+        "rejected": "Baixar automaticamente Laya/GLiNER sem autorização ou engolir perguntas compostas com saudação.",
+        "tradeoff": "Regras cobrem bem saudações/comandos/repetições (66.7% de bypass na sessão de teste), mas não substituem LLM em gírias inéditas ou contexto longo; adaptadores Laya/GLiNER/gemini-decision-1 ficam plugáveis."
       }
     ],
     "checkpoints": [
@@ -900,13 +909,21 @@
         "result": "Concluído",
         "summary": "OpenAICompatLLMProvider refatorado com httpx.Client persistente (keep-alive HTTP) + keep_alive=-1 + warmup(). Criado gerador automático robloxbot-bench (reports/latest.html + latest.json, SVG de decomposição, comparação antes/depois e agregação de logs/usage.jsonl) + botões na aba Diagnóstico da GUI.",
         "metrics": "STT p50: 191.4 ms (cuda, +686 MiB) | TTS p50: 140 ms | Rede Colab RTT: frio 1244 ms / quente 220 ms | LLM T4 TTFT p50: 308.9 ms (~89 ms compute + 220 ms rede!) | Total p50: 789.6 ms (vs 6219 ms outlier) | pytest: 42/42"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 4",
+        "tag": "v0.4.0-decision",
+        "result": "Concluído",
+        "summary": "Motor System 1 (RuleEngine PT-BR + QuickReplyCache persona/LRU + adaptadores opcionais Laya/GLiNER/gemini-decision-1 sem auto-download) integrado ao ResponseEngine com fast-path e callback pré-LLM on_decision. Adicionados CLI robloxbot-decide, benchmarks/decision_ptbr.py (36 frases + armadilhas), seção no robloxbot-bench e 4ª aba Decisão Rápida na GUI (com toggle ON/OFF no chat).",
+        "metrics": "RuleEngine p50: 0.0309 ms | RAM: +5.8 KB | 36 frases PT-BR: 100% (armadilhas 100%) | 12 turnos p50 estável (Colab T4): 994→498 ms (1.99×, LLM 12→4) | A/B real 6 turnos ao vivo: 8758.5→1696.5 ms (5.16× c/ jitter) | pytest: 49/49 | GUI: 4 abas"
       }
     ],
     "decisionBenchmarkTemplate": [
-      { "engine": "RuleEngine (regex/keywords)", "runtime": "CPU (<1 ms)", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
-      { "engine": "Laya (~421M, Apache-2.0)", "runtime": "CPU", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
-      { "engine": "GLiNER2.5-Decide (DeBERTa)", "runtime": "CPU", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
-      { "engine": "gemini-decision-1 (Google v1beta)", "runtime": "Nuvem Google (0 out tok)", "vram": "0 GB", "accuracyPtBr": "Opcional (Fase 4)", "latencyP50": "A medir", "ramMb": "0 MB" }
+      { "engine": "RuleEngine (regex/keywords)", "runtime": "CPU (0 VRAM, 0 MB)", "vram": "0 GB", "accuracyPtBr": "100% (36/36 curadas)*", "latencyP50": "0.0309 ms", "ramMb": "0.006 MB" },
+      { "engine": "Laya (~421M, Apache-2.0)", "runtime": "CPU (adaptador pronto)", "vram": "0 GB", "accuracyPtBr": "Não baixado (opcional)", "latencyP50": "—", "ramMb": "—" },
+      { "engine": "GLiNER2.5-Decide (DeBERTa)", "runtime": "CPU (adaptador pronto)", "vram": "0 GB", "accuracyPtBr": "Não baixado (opcional)", "latencyP50": "—", "ramMb": "—" },
+      { "engine": "gemini-decision-1 (Google v1beta)", "runtime": "Nuvem (adaptador pronto)", "vram": "0 GB", "accuracyPtBr": "Sem GEMINI_API_KEY", "latencyP50": "—", "ramMb": "0 MB" }
     ],
     "portfolio": {
       "headline": "Engenharia de um NPC autônomo modular para Roblox com orçamento zero extra e arquitetura híbrida System 1 / System 2",
@@ -922,7 +939,7 @@
         "Documentação viva autocontida que serve simultaneamente como spec legível por I.A. e narrativa de portfólio.",
         "Evolução disciplinada por checkpoints verificáveis, testes offline e tags semânticas no Git."
       ],
-      "nextStep": "Fase 4 (v0.4.0-decision): implementar DecisionEngine (System 1) com RuleEngine (< 1 ms) + benchmark PT-BR comparando Laya vs GLiNER2.5-Decide (CPU) e opção Google gemini-decision-1, adicionando nova aba no testador visual."
+      "nextStep": "Fase 5 (v0.5.0-behavior): carregador de personalidade (persona.yaml) + máquina de estados emocional (idle, curious, happy, surprised, annoyed, thinking), gatilhos, cooldowns e decaimento temporal + nova aba na GUI."
     }
   }
   </script>
@@ -1227,9 +1244,9 @@
         </div>
 
         <div class="card">
-          <h3>Benchmark System 1 em PT-BR (Previsto na Fase 4)</h3>
+          <h3>Benchmark System 1 em PT-BR (Medido na Fase 4)</h3>
           <p style="margin:0 0 10px; font-size:0.88rem; color:var(--text-muted);">
-            Mesmo conjunto de frases de teste em PT-BR (saudações, humor, ironia, spam, perguntas abertas) para decidir com dados qual motor vira padrão.
+            Conjunto de 36 frases PT-BR (incluindo armadilhas compostas). *100% reflete o teto em dataset curado para regras; adaptadores <code>Laya</code>, <code>GLiNER2.5-Decide</code> e <code>gemini-decision-1</code> estão prontos sem baixar pesos automaticamente.
           </p>
           <div class="table-wrap">
             <table>
