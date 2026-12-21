@@ -14,8 +14,15 @@ Bot autônomo modular para Roblox (NPC em experiência própria no **Roblox Stud
 - **Interface desktop executável:** painel leve em `tkinter` com Push-to-Talk e hotkey global (empacotado em `.exe` via `PyInstaller` na Fase 8).
 - **Evolução por checkpoints:** cada fase tem critério de teste, diagnóstico reproduzível, commit semântico e tag Git.
 
-## Como Testar os Checkpoints (`v0.2.0-voice`)
+## Como Testar os Checkpoints (`v0.2.1-voice-gui`)
 
+### Jeito visual (recomendado — duplo clique!)
+Dê duplo clique em **`abrir_testador.bat`** na raiz do projeto (ou execute `.venv\Scripts\robloxbot-gui.exe`).
+Abre a janela amadeirada com abas:
+- **Voz Local (Fase 2):** seletor de microfone, Push-to-Talk, falar texto com Piper TTS, Roundtrip automático (`TTS -> STT`) e replay.
+- **Diagnóstico & Segurança (Fase 1):** hardware, disco, Roblox Studio, segurança `.gitignore`, trava `$0.00` e botão **Copiar JSON**.
+
+### Jeito CLI
 ```powershell
 # 1. Instalar dependências (core + dev + voice)
 .venv\Scripts\python.exe -m pip install -e ".[dev,voice]"
@@ -24,14 +31,12 @@ Bot autônomo modular para Roblox (NPC em experiência própria no **Roblox Stud
 .venv\Scripts\python.exe -m ruff check src tests
 .venv\Scripts\python.exe -m pytest
 .venv\Scripts\robloxbot-diag.exe
+.venv\Scripts\robloxbot-gui.exe --smoke-test
 
 # 3. Voz local: dispositivos, download da voz PT-BR e roundtrip TTS -> STT
 .venv\Scripts\robloxbot-voice.exe devices
 .venv\Scripts\robloxbot-voice.exe download --voice pt_BR-faber-medium
 .venv\Scripts\robloxbot-voice.exe roundtrip "Olá, tudo bem por aí? Eu sou o bot do Roblox!" --play
-
-# 4. Push-to-Talk interativo no seu microfone (ENTER inicia / ENTER para)
-.venv\Scripts\robloxbot-voice.exe ptt
 ```
 
 ### Métricas reais verificadas (`2026-12-20`)

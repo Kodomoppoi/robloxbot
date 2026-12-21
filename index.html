@@ -595,7 +595,7 @@
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
       "currentPhase": 2,
-      "currentTag": "v0.2.0-voice",
+      "currentTag": "v0.2.1-voice-gui",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -607,6 +607,7 @@
         "System 1 (decisão rápida) em CPU para não disputar VRAM com o Roblox Studio.",
         "Voz 100% local (faster-whisper Push-to-Talk + piper-tts em CPU).",
         "Interface desktop leve em tkinter (empacotada em .exe via PyInstaller na Fase 8).",
+        "Sempre que testar uma etapa, entregar interface visual executável (abrir_testador.bat / robloxbot-gui) com uma aba por motor.",
         "Documentação viva única (index.html) servindo humanos, I.A. e futuro portfólio.",
         "GitHub público: commits semânticos por sub-etapa, tag Git por fase e bloqueio estrito de segredos/áudios/modelos."
       ],
@@ -833,6 +834,14 @@
         "result": "Concluído",
         "summary": "Motor de voz 100% local (piper-tts 1.9.2 + faster-whisper 1.2.1 + sounddevice + CLI robloxbot-voice). Bugs reais corrigidos: (1) av 19.1.0 removeu metadata_errors -> bypass via soundfile/numpy 16k mono; (2) espaço duplo em _normalize_pt; (3) fallback CUDA->CPU restrito a falhas reais (cublas64_12.dll ausente).",
         "metrics": "pytest: 27/27 (1.49s) | ruff: 0 | PT-BR sim: 100% (2/2) | TTS: 170–219 ms (RTF 0.069–0.077) | STT: 2.02–2.06 s (CPU int8, 0 VRAM) | Modelos: 60.3 MB + 463.7 MB | E: 67.4 GB | Custo: $0,00"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 2.1",
+        "tag": "v0.2.1-voice-gui",
+        "result": "Concluído",
+        "summary": "Interface visual executável antecipada (tkinter tema Freijó) com abrir_testador.bat (duplo clique) e robloxbot-gui: abas Voz Local (Push-to-Talk, TTS, Roundtrip, replay, seletor de microfone) e Diagnóstico & Segurança (cópia JSON) + atalhos p/ index.html e tmp_audio.",
+        "metrics": "pytest: 28/28 (2.45s) | ruff: 0 | GUI_SMOKE_OK | Custo: $0,00 | Zero deps extras"
       }
     ],
     "decisionBenchmarkTemplate": [
