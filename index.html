@@ -594,8 +594,8 @@
       "slug": "robloxbot",
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
-      "currentPhase": 2,
-      "currentTag": "v0.2.2-voice-fast",
+      "currentPhase": 3,
+      "currentTag": "v0.3.0-response",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -693,18 +693,18 @@
       {
         "id": 3,
         "tag": "v0.3.0-response",
-        "status": "next",
+        "status": "done",
         "title": "Motor de Resposta (LLM Plugável)",
-        "scope": "LLMProvider (Gemini API Free Tier / créditos Google como padrão + fallback Ollama/stub) + memória curta em janela deslizante + ligação Resposta → TTS.",
-        "acceptance": "Conversa texto/voz ponta a ponta; fallback automático se API falhar ou atingir cota; log local em logs/usage.jsonl.",
-        "commits": ["feat(response): llm router and short memory"]
+        "scope": "LLMProvider streaming (Gemini Interactions API v3 store=False + Colab Llama 3.2 3B SSE + fallback local_stub), memória curta deslizante, SentenceBuffer frase-a-frase -> Piper TTFA, BudgetGuard, notebook cloud/colab_llama_server.ipynb (0 bytes LLM no PC), CLI robloxbot-chat e nova aba Conversa Dinâmica na GUI.",
+        "acceptance": "pytest 36/36 (2.00s), ruff clean, GUI_SMOKE_OK (3 abas), robloxbot-chat stub TTFT=0.02 ms recortando 2 frases, notebook Colab válido.",
+        "commits": ["feat(response): streaming llm router, gemini v3, colab llama notebook and chat gui tab"]
       },
       {
         "id": 4,
         "tag": "v0.4.0-decision",
-        "status": "planned",
+        "status": "next",
         "title": "Decisão Rápida (System 1) & Benchmark PT-BR",
-        "scope": "Interface DecisionEngine + RuleEngine (< 1 ms) + suite benchmarks/decision_ptbr.py comparando Laya vs GLiNER2.5-Decide em CPU (0 VRAM).",
+        "scope": "Interface DecisionEngine + RuleEngine (< 1 ms) + suite benchmarks/decision_ptbr.py comparando Laya vs GLiNER2.5-Decide (CPU, 0 VRAM) e opção Google gemini-decision-1.",
         "acceptance": "Tabela real de acurácia, latência e RAM publicada no index.html definindo o motor padrão.",
         "commits": ["feat(decision): rule engine and open-model benchmark"]
       },
@@ -817,6 +817,15 @@
         "decision": "Instalar nvidia-cublas-cu12 + nvidia-cudnn-cu12 como extra opcional [voice-cuda], registrar DLLs via os.add_dll_directory e tocar Piper chunk-a-chunk via sounddevice.OutputStream (TTFA). Aquecimento prévio faz micro-inferência silenciosa para eliminar JIT do cuDNN.",
         "rejected": "Usar Google Colab para STT/TTS (adicionaria +100–400 ms de rede).",
         "tradeoff": "Custa +680 MiB de VRAM (medidos via nvidia-smi, 3489→4169/12288 MiB) e 1.91 GB no disco E:, mas derruba STT para 164.3 ms (12.5x) e TTFA TTS para 46.8 ms."
+      },
+      {
+        "id": "ADR-009",
+        "title": "Zero LLM baixado no PC local: Gemini v3 streaming + Colab Llama 3.2 3B",
+        "status": "Aceita",
+        "context": "Usuário determinou que nenhum modelo LLM (.gguf/Ollama) será baixado na máquina local; prioridade é resposta rápida com custo extra $0,00.",
+        "decision": "Implementar ResponseEngine com GeminiLLMProvider (google-genai 3.12, Interactions API streaming, store=False), OpenAICompatLLMProvider apontando para cloud/colab_llama_server.ipynb (Llama 3.2 3B rodando só na VM do Colab) e fallback LocalStubLLMProvider, recortando frases ao vivo via SentenceBuffer -> Piper stream.",
+        "rejected": "Baixar Ollama/llama.cpp + arquivos .gguf localmente no disco E:.",
+        "tradeoff": "Preserva 100% do disco/VRAM local; latência real depende da rede (Gemini ~250–600 ms TTFT; Colab adiciona túnel e desconecta ocioso)."
       }
     ],
     "checkpoints": [
@@ -859,12 +868,21 @@
         "result": "Concluído",
         "summary": "CUDA local ativado no .venv (cuBLAS/cuDNN via os.add_dll_directory), Piper streaming direto em memória (sem arquivo WAV), seletores tiny/base/small + auto/cuda/cpu + Aquecer Modelos (warmup JIT silencioso) na GUI.",
         "metrics": "STT small aquecido: 2020->164.3 ms (12.5x) | TTS TTFA stream: 46.8 ms | Total local: ~211 ms | PT-BR sim: 100% | VRAM delta REAL: +680 MiB (3489->4169/12288) | CUDA libs: 1.91 GB | E: 65.5 GB | Custo: $0,00"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 3",
+        "tag": "v0.3.0-response",
+        "result": "Concluído",
+        "summary": "Motor de resposta streaming (google-genai 3.12 Interactions API store=False, adaptador SSE Colab Llama 3.2 3B em cloud/colab_llama_server.ipynb, LocalStub, ShortTermMemory, SentenceBuffer -> Piper TTFA, BudgetGuard, CLI robloxbot-chat e nova aba Conversa Dinâmica na GUI). Zero LLM baixado localmente.",
+        "metrics": "pytest: 36/36 (2.00s) | ruff: 0 | GUI_SMOKE_OK (3 abas) | Stub TTFT: 0.02 ms | Notebook Colab: 4 células válidas | E: 65.4 GB | Custo: $0,00"
       }
     ],
     "decisionBenchmarkTemplate": [
       { "engine": "RuleEngine (regex/keywords)", "runtime": "CPU (<1 ms)", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
       { "engine": "Laya (~421M, Apache-2.0)", "runtime": "CPU", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
-      { "engine": "GLiNER2.5-Decide (DeBERTa)", "runtime": "CPU", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" }
+      { "engine": "GLiNER2.5-Decide (DeBERTa)", "runtime": "CPU", "vram": "0 GB", "accuracyPtBr": "A medir (Fase 4)", "latencyP50": "A medir", "ramMb": "A medir" },
+      { "engine": "gemini-decision-1 (Google v1beta)", "runtime": "Nuvem Google (0 out tok)", "vram": "0 GB", "accuracyPtBr": "Opcional (Fase 4)", "latencyP50": "A medir", "ramMb": "0 MB" }
     ],
     "portfolio": {
       "headline": "Engenharia de um NPC autônomo modular para Roblox com orçamento zero extra e arquitetura híbrida System 1 / System 2",
@@ -880,7 +898,7 @@
         "Documentação viva autocontida que serve simultaneamente como spec legível por I.A. e narrativa de portfólio.",
         "Evolução disciplinada por checkpoints verificáveis, testes offline e tags semânticas no Git."
       ],
-      "nextStep": "Fase 3 (v0.3.0-response): implementar LLMProvider plugável (Gemini API Free Tier / créditos Google via google-genai + fallback local_stub/Ollama), memória curta em janela deslizante, BudgetGuard integrado e CLI de conversa texto/voz ligada ao Piper TTS."
+      "nextStep": "Fase 4 (v0.4.0-decision): implementar DecisionEngine (System 1) com RuleEngine (< 1 ms) + benchmark PT-BR comparando Laya vs GLiNER2.5-Decide (CPU) e opção Google gemini-decision-1, adicionando nova aba no testador visual."
     }
   }
   </script>

@@ -14,29 +14,38 @@ Bot autônomo modular para Roblox (NPC em experiência própria no **Roblox Stud
 - **Interface desktop executável:** painel leve em `tkinter` com Push-to-Talk e hotkey global (empacotado em `.exe` via `PyInstaller` na Fase 8).
 - **Evolução por checkpoints:** cada fase tem critério de teste, diagnóstico reproduzível, commit semântico e tag Git.
 
-## Como Testar os Checkpoints (`v0.2.1-voice-gui`)
+## Como Testar os Checkpoints (`v0.3.0-response`)
 
 ### Jeito visual (recomendado — duplo clique!)
 Dê duplo clique em **`abrir_testador.bat`** na raiz do projeto (ou execute `.venv\Scripts\robloxbot-gui.exe`).
-Abre a janela amadeirada com abas:
-- **Voz Local (Fase 2):** seletor de microfone, Push-to-Talk, falar texto com Piper TTS, Roundtrip automático (`TTS -> STT`) e replay.
+Abre a janela amadeirada com 3 abas:
+- **Conversa Dinâmica (Fase 3):** chat por texto ou **Push-to-Talk**, seletor de provedor (`gemini` / `colab` / `local_stub`), resposta em streaming frase-a-frase falando via Piper TTS e métricas ao vivo (`STT`, `TTFT`, `TTS TTFA`, tokens e custo `$0.00`).
+- **Voz Local (Fase 2):** seletor de microfone, `tiny/base/small`, `auto/cuda/cpu`, **Aquecer Modelos**, Push-to-Talk, streaming TTS, Roundtrip (`TTS -> STT`) e replay.
 - **Diagnóstico & Segurança (Fase 1):** hardware, disco, Roblox Studio, segurança `.gitignore`, trava `$0.00` e botão **Copiar JSON**.
+
+### Ativar respostas dinâmicas reais (zero download de LLM no PC!)
+- **Opção A — Google AI Studio (`GEMINI_API_KEY` gratuita):**
+  1. Gere uma chave em https://aistudio.google.com/apikey
+  2. Copie `.env.example` para `.env` e cole `GEMINI_API_KEY=sua_chave` *(nunca commite `.env`)*.
+- **Opção B — `Llama 3.2 3B` no Google Colab (GPU T4):**
+  1. Abra [`cloud/colab_llama_server.ipynb`](cloud/colab_llama_server.ipynb) no Google Colab com GPU T4.
+  2. Execute as células e cole `CLOUD_ENABLED=true` e `CLOUD_WORKER_URL=https://...trycloudflare.com` no `.env`.
+  3. Desligue o runtime do Colab quando terminar para preservar sua cota.
 
 ### Jeito CLI
 ```powershell
-# 1. Instalar dependências (core + dev + voice)
-.venv\Scripts\python.exe -m pip install -e ".[dev,voice]"
+# Instalar tudo (dev + voice + response; adicione voice-cuda se tiver GPU NVIDIA)
+.venv\Scripts\python.exe -m pip install -e ".[dev,voice,response]"
 
-# 2. Lint, testes unitários e diagnóstico geral
+# Lint, testes (36/36), diagnóstico e smoke test da GUI (3 abas)
 .venv\Scripts\python.exe -m ruff check src tests
 .venv\Scripts\python.exe -m pytest
 .venv\Scripts\robloxbot-diag.exe
 .venv\Scripts\robloxbot-gui.exe --smoke-test
 
-# 3. Voz local: dispositivos, download da voz PT-BR e roundtrip TTS -> STT
-.venv\Scripts\robloxbot-voice.exe devices
-.venv\Scripts\robloxbot-voice.exe download --voice pt_BR-faber-medium
-.venv\Scripts\robloxbot-voice.exe roundtrip "Olá, tudo bem por aí? Eu sou o bot do Roblox!" --play
+# Conversa CLI (stub / gemini / colab)
+.venv\Scripts\robloxbot-chat.exe "Oi, tudo bem?" --provider local_stub --stream-tts
+.venv\Scripts\robloxbot-chat.exe "Me conta uma piada curta de Roblox" --provider gemini --stream-tts
 ```
 
 ### Métricas reais verificadas (`2026-12-20` — `v0.2.2-voice-fast`)
@@ -62,8 +71,8 @@ Abre a janela amadeirada com abas:
 | 0 | `v0.0.1-docs` | Documentação viva (`index.html`), `.gitignore`, `.env.example`, GitHub público | Concluída |
 | 1 | `v0.1.0-core` | `.venv`, `LICENSE` MIT, contratos `Pydantic`, `EventBus`, `BudgetGuard`, `robloxbot-diag`, `pytest` | Concluída |
 | 2 | `v0.2.0-voice` | STT `faster-whisper` (Push-to-Talk) + TTS `piper-tts` (CPU) + `robloxbot-voice` | Concluída |
-| 3 | `v0.3.0-response` | `LLMProvider` plugável (`Gemini` + fallback `Ollama`/stub) + memória curta | Próxima |
-| 4 | `v0.4.0-decision` | `DecisionEngine` (`RuleEngine` + benchmark `Laya` vs `GLiNER` em PT-BR) | Planejada |
+| 3 | `v0.3.0-response` | `LLMProvider` streaming (`Gemini v3` + Colab `Llama 3.2 3B` + `local_stub`) + aba Conversa | Concluída |
+| 4 | `v0.4.0-decision` | `DecisionEngine` (`RuleEngine` + benchmark `Laya` vs `GLiNER` vs `gemini-decision-1`) | Próxima |
 | 5 | `v0.5.0-behavior` | Personalidade (`persona.yaml`) + máquina de estados emocional e cooldowns | Planejada |
 | 6 | `v0.6.0-roblox` | `FastAPI` local + scripts Luau (Baseplate + NPC R15) + GUI desktop | Planejada |
 | 7 | `v0.7.0-cloud` | Worker opcional Google Colab para abater VRAM (OFF por padrão) | Planejada |
