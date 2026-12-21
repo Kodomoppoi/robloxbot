@@ -594,8 +594,8 @@
       "slug": "robloxbot",
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
-      "currentPhase": 4,
-      "currentTag": "v0.4.0-decision",
+      "currentPhase": 5,
+      "currentTag": "v0.5.0-behavior",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -711,20 +711,20 @@
       {
         "id": 5,
         "tag": "v0.5.0-behavior",
-        "status": "next",
-        "title": "Personalidade & Motor de Reações",
-        "scope": "Carregador persona.yaml (PT-BR, amigável/bem-humorado) + máquina de estados emocional (idle, curious, happy, surprised, annoyed, thinking), gatilhos, cooldowns e decaimento.",
-        "acceptance": "Mesmo input produz respostas distintas ao trocar persona.yaml; testes determinísticos de transição e cooldown verdes.",
-        "commits": ["feat(behavior): personality and reaction engine"]
+        "status": "done",
+        "title": "Personalidade Consistente & Motor de Reações",
+        "scope": "PersonaProfile (Pydantic) carregando YAML (config/personas/) ou notas Markdown com frontmatter YAML direto do cofre Obsidian (OBSIDIAN_PERSONAS_DIR), compilador de prompt com invariantes + few-shot + temperatura por persona, guardrail determinístico pré-TTS (markdown/emojis/links/frases proibidas/limites), ReactionEngine com prioridade/cooldown/decaimento focado em tom de texto, CLI robloxbot-persona, persona de contraste (Bússola) e 5ª aba Personalidade na GUI.",
+        "acceptance": "pytest 55/55 (2.26s), ruff 0, GUI_SMOKE_OK (5 abas). Teste real no Colab T4 lendo direto de E:\\Obsidian\\ROBLOXBOT\\personas\\: 6/6 respostas 100% fiéis (Caderno vs Bússola), 0 vazamentos de IA, guardrail cortando excesso de frases.",
+        "commits": ["feat(behavior): consistent persona loader, obsidian sync, guardrail and reaction engine", "docs: record Phase 5 consistency test, ADR-011 and v0.5.0-behavior"]
       },
       {
         "id": 6,
         "tag": "v0.6.0-roblox",
-        "status": "planned",
-        "title": "Ponte Roblox Studio (NPC R15) & GUI Desktop",
-        "scope": "FastAPI local (127.0.0.1:8787) + scripts Luau (Baseplate + NPC R15: balão de fala, expressões/animações) + GUI desktop tkinter (Push-to-Talk, hotkey global, painel live).",
-        "acceptance": "Falar no microfone com Roblox Studio em foco → reação imediata pré-LLM → voz piper no PC + balão e animação sincronizados no NPC R15.",
-        "commits": ["feat(roblox): fastapi bridge, r15 npc and desktop gui"]
+        "status": "next",
+        "title": "Ponte Roblox Studio Enxuta (Balão + Áudio + Andar)",
+        "scope": "FastAPI local (127.0.0.1:8787) + scripts Luau enxutos (Baseplate + NPC R15): balão de fala sincronizado com áudio Piper no PC e no máximo movimento simples (andar/parar), sem interações ou rigs complexos no personagem.",
+        "acceptance": "Falar no microfone com Roblox Studio em foco → voz Piper local + balão sincronizado no NPC R15 (parado ou andando simples).",
+        "commits": ["feat(roblox): minimal fastapi bridge and r15 speech bubble"]
       },
       {
         "id": 7,
@@ -835,6 +835,15 @@
         "decision": "Executar RuleEngine PT-BR em CPU (p50=0.03 ms, 0 VRAM, 0 MB download) antes do LLM com filtro anti-armadilha (frases compostas com pergunta sempre vão ao LLM), servindo quick_replies da persona e cache dinâmico LRU para repetições exatas, além de disparar callback on_decision imediatamente.",
         "rejected": "Baixar automaticamente Laya/GLiNER sem autorização ou engolir perguntas compostas com saudação.",
         "tradeoff": "Regras cobrem bem saudações/comandos/repetições (66.7% de bypass na sessão de teste), mas não substituem LLM em gírias inéditas ou contexto longo; adaptadores Laya/GLiNER/gemini-decision-1 ficam plugáveis."
+      },
+      {
+        "id": "ADR-011",
+        "title": "Persona consistente em 4 camadas (Obsidian .md + few-shot + temp baixa + guardrail) e NPC enxuto",
+        "status": "Aceita",
+        "context": "Modelos pequenos (3B) quebram personagem com prompts vagos; usuário também definiu que o NPC no Roblox não terá interações complexas (no máximo anda) e ganhou cofre Obsidian dedicado fora do Git.",
+        "decision": "Adotar PersonaProfile em YAML ou Markdown com frontmatter YAML (OBSIDIAN_PERSONAS_DIR opcional via .env) combinando temperatura baixa (0.25–0.35), invariantes, few-shot examples, limpeza de cache na troca de persona, ReactionEngine só de tom em texto e guardrail determinístico pré-TTS (markdown/emoji/links/frases proibidas/limites).",
+        "rejected": "Hardcodar caminho pessoal do Obsidian no repositório público ou acoplar rig complexo de gestos/expressões faciais no R15.",
+        "tradeoff": "Exemplos few-shot adicionam poucos tokens de entrada, mas garantem consistência real 6/6 em llama3.2:3b."
       }
     ],
     "checkpoints": [
@@ -917,6 +926,14 @@
         "result": "Concluído",
         "summary": "Motor System 1 (RuleEngine PT-BR + QuickReplyCache persona/LRU + adaptadores opcionais Laya/GLiNER/gemini-decision-1 sem auto-download) integrado ao ResponseEngine com fast-path e callback pré-LLM on_decision. Adicionados CLI robloxbot-decide, benchmarks/decision_ptbr.py (36 frases + armadilhas), seção no robloxbot-bench e 4ª aba Decisão Rápida na GUI (com toggle ON/OFF no chat).",
         "metrics": "RuleEngine p50: 0.0309 ms | RAM: +5.8 KB | 36 frases PT-BR: 100% (armadilhas 100%) | 12 turnos p50 estável (Colab T4): 994→498 ms (1.99×, LLM 12→4) | A/B real 6 turnos ao vivo: 8758.5→1696.5 ms (5.16× c/ jitter) | pytest: 49/49 | GUI: 4 abas"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 5",
+        "tag": "v0.5.0-behavior",
+        "result": "Concluído",
+        "summary": "PersonaProfile em 4 camadas (YAML + Obsidian .md via OBSIDIAN_PERSONAS_DIR, few-shot, temperatura injetada no Colab, guardrail determinístico pré-TTS) + ReactionEngine de tom/cooldown/decaimento + troca de persona limpando cache dinâmico + CLI robloxbot-persona + 5ª aba Personalidade na GUI + cofre Obsidian estruturado.",
+        "metrics": "pytest: 55/55 (2.26s) | ruff: 0 | GUI_SMOKE_OK (5 abas) | Colab T4 ao vivo (Caderno.md vs Bussola.md): 6/6 fiéis, 0 quebras de IA, guardrail cortou 3ª frase (1/6)"
       }
     ],
     "decisionBenchmarkTemplate": [
@@ -939,7 +956,7 @@
         "Documentação viva autocontida que serve simultaneamente como spec legível por I.A. e narrativa de portfólio.",
         "Evolução disciplinada por checkpoints verificáveis, testes offline e tags semânticas no Git."
       ],
-      "nextStep": "Fase 5 (v0.5.0-behavior): carregador de personalidade (persona.yaml) + máquina de estados emocional (idle, curious, happy, surprised, annoyed, thinking), gatilhos, cooldowns e decaimento temporal + nova aba na GUI."
+      "nextStep": "Fase 6 (v0.6.0-roblox): ponte local FastAPI (127.0.0.1:8787) + scripts Luau enxutos no Roblox Studio (Baseplate + NPC R15 com balão de fala sincronizado ao áudio Piper no PC e no máximo andar simples, sem interações complexas no personagem)."
     }
   }
   </script>
