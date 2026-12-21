@@ -53,6 +53,9 @@ dist/
 *.rbxl.lock
 *.rbxlx.lock
 
+# Relatórios locais de benchmark/diagnóstico gerados automaticamente
+reports/
+
 # Sistema Operacional e IDEs
 .DS_Store
 Thumbs.db

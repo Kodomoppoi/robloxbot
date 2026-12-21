@@ -14,6 +14,7 @@ from tkinter import messagebox, scrolledtext, ttk
 from typing import Any
 
 from robloxbot import __version__
+from robloxbot.core.benchmark import run_full_benchmark, save_report
 from robloxbot.core.config import load_settings, resolve_project_root
 from robloxbot.core.diagnostics import collect_diagnostics
 from robloxbot.engines.response.router import ResponseEngine
@@ -706,6 +707,30 @@ class RobloxBotTesterApp:
         )
         self.btn_copy_diag.pack(side="right", padx=(0, 8))
 
+        bench_bar = ttk.Frame(card, style="Card.TFrame")
+        bench_bar.pack(fill="x", pady=(0, 10))
+        self.bench_colab_var = tk.BooleanVar(value=bool(self.settings.cloud.enabled))
+        ttk.Checkbutton(
+            bench_bar,
+            text="Incluir rede + Colab T4 ao vivo",
+            variable=self.bench_colab_var,
+            style="Card.TCheckbutton",
+        ).pack(side="left")
+        self.btn_bench = ttk.Button(
+            bench_bar,
+            text="Gerar Benchmark (HTML + JSON)",
+            style="Primary.TButton",
+            command=self._run_benchmark_report,
+        )
+        self.btn_bench.pack(side="right")
+        self.btn_open_report = ttk.Button(
+            bench_bar,
+            text="Abrir Último Relatório",
+            style="Soft.TButton",
+            command=self._open_latest_report,
+        )
+        self.btn_open_report.pack(side="right", padx=(0, 8))
+
         self.diag_box = scrolledtext.ScrolledText(
             card,
             bg="#231912",
@@ -739,6 +764,7 @@ class RobloxBotTesterApp:
         self.btn_speak.configure(state=state)
         self.btn_roundtrip.configure(state=state)
         self.btn_diag.configure(state=state)
+        self.btn_bench.configure(state=state)
         self.btn_warmup.configure(state=state)
         self.btn_chat_send.configure(state=state)
         if not self._recorder.is_recording:
@@ -1039,6 +1065,44 @@ class RobloxBotTesterApp:
                 self._events.put(("error", f"Falha no diagnóstico: {exc}"))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _run_benchmark_report(self) -> None:
+        self._set_busy(True)
+        self._set_status("Benchmark...", "busy")
+        inc_colab = self.bench_colab_var.get()
+
+        def worker() -> None:
+            try:
+                report = run_full_benchmark(
+                    include_voice=True,
+                    include_colab=inc_colab,
+                    include_gemini=self.settings.has_gemini_api_key(),
+                    runs=3,
+                )
+                json_path, html_path = save_report(report)
+                self._events.put(("diag", report))
+                self._events.put(
+                    (
+                        "log",
+                        f"Relatório gerado: {html_path.name} ({json_path.name})",
+                    )
+                )
+                webbrowser.open(html_path.as_uri())
+                self._events.put(("done", "Relatório pronto"))
+            except Exception as exc:
+                self._events.put(("error", f"Falha no benchmark: {exc}"))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _open_latest_report(self) -> None:
+        latest = self.project_root / "reports" / "latest.html"
+        if latest.is_file():
+            webbrowser.open(latest.as_uri())
+        else:
+            messagebox.showinfo(
+                "Aviso",
+                "Nenhum relatório gerado ainda. Clique em 'Gerar Benchmark (HTML + JSON)'.",
+            )
 
     def _copy_diag_json(self) -> None:
         if not self._last_diag:

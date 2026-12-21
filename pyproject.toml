@@ -38,6 +38,7 @@ response = [
 
 [project.scripts]
 robloxbot-diag = "robloxbot.core.diagnostics:main"
+robloxbot-bench = "robloxbot.core.benchmark:main"
 robloxbot-voice = "robloxbot.engines.voice.cli:main"
 robloxbot-chat = "robloxbot.engines.response.cli:main"
 robloxbot-gui = "robloxbot.ui.app:main"
