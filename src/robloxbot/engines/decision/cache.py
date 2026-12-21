@@ -7,9 +7,8 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from robloxbot.core.contracts import DecisionResult
+from robloxbot.engines.behavior.persona import PersonaProfile, load_persona
 from robloxbot.engines.decision.base import QuickReplyHit, normalize_pt
 from robloxbot.engines.decision.rule_engine import is_cacheable_dynamic_query
 
@@ -50,27 +49,30 @@ DEFAULT_QUICK_REPLIES: dict[str, list[str]] = {
 }
 
 
-def load_quick_replies(persona_path: Path | None = None) -> dict[str, list[str]]:
-    """Carrega quick_replies do persona.yaml mesclando sobre os padrões PT-BR."""
+def load_quick_replies(
+    persona_path: Path | None = None,
+    *,
+    persona: PersonaProfile | None = None,
+) -> dict[str, list[str]]:
+    """Carrega quick_replies da persona (.yaml ou Obsidian .md) sobre os padrões PT-BR."""
     merged: dict[str, list[str]] = {k: list(v) for k, v in DEFAULT_QUICK_REPLIES.items()}
-    if persona_path is None or not persona_path.is_file():
+    profile = persona
+    if profile is None and persona_path is not None and persona_path.is_file():
+        profile = load_persona(persona_path)
+    if profile is None:
         return merged
 
-    data = yaml.safe_load(persona_path.read_text(encoding="utf-8")) or {}
-    persona_name = str(data.get("name", "")).strip()
+    persona_name = profile.name.strip()
     if persona_name and persona_name != "Caderno":
         merged["identity_check"] = [
-            f"Eu sou o {persona_name}, seu companheiro NPC aqui no Roblox.",
+            f"Eu sou {persona_name}, seu companheiro NPC aqui no Roblox.",
             f"Pode me chamar de {persona_name}! Tô aqui pra conversar e jogar junto.",
         ]
 
-    custom = data.get("quick_replies")
-    if isinstance(custom, dict):
-        for intent, lines in custom.items():
-            if isinstance(lines, list):
-                cleaned = [str(item).strip() for item in lines if str(item).strip()]
-                if cleaned:
-                    merged[str(intent)] = cleaned
+    for intent, lines in profile.quick_replies.items():
+        cleaned = [str(item).strip() for item in lines if str(item).strip()]
+        if cleaned:
+            merged[str(intent)] = cleaned
     return merged
 
 
@@ -81,14 +83,21 @@ class QuickReplyCache:
         self,
         *,
         persona_path: Path | None = None,
+        persona: PersonaProfile | None = None,
         max_entries: int = 128,
         ttl_sec: float = 900.0,
     ) -> None:
-        self._quick_replies = load_quick_replies(persona_path)
+        self._quick_replies = load_quick_replies(persona_path, persona=persona)
         self._rotation: dict[str, int] = {}
         self._max_entries = max(0, max_entries)
         self._ttl_sec = max(1.0, ttl_sec)
         self._entries: OrderedDict[str, tuple[float, str, DecisionResult]] = OrderedDict()
+
+    def set_persona(self, persona: PersonaProfile) -> None:
+        """Atualiza quick replies e limpa o cache dinâmico para evitar vazamento entre personas."""
+        self._quick_replies = load_quick_replies(persona=persona)
+        self._rotation.clear()
+        self._entries.clear()
 
     @property
     def dynamic_size(self) -> int:

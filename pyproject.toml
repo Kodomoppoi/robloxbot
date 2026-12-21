@@ -41,6 +41,7 @@ robloxbot-diag = "robloxbot.core.diagnostics:main"
 robloxbot-bench = "robloxbot.core.benchmark:main"
 robloxbot-voice = "robloxbot.engines.voice.cli:main"
 robloxbot-decide = "robloxbot.engines.decision.cli:main"
+robloxbot-persona = "robloxbot.engines.behavior.cli:main"
 robloxbot-chat = "robloxbot.engines.response.cli:main"
 robloxbot-gui = "robloxbot.ui.app:main"
 

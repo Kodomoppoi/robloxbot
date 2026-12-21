@@ -8,11 +8,17 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from robloxbot.core.budget_guard import BudgetGuard
 from robloxbot.core.config import AppSettings, resolve_project_root
 from robloxbot.core.contracts import DecisionResult, new_id
+from robloxbot.engines.behavior.persona import (
+    PersonaProfile,
+    compile_system_prompt,
+    load_persona,
+    sanitize_stream_chunk,
+    validate_and_sanitize_reply,
+)
+from robloxbot.engines.behavior.reaction_engine import ReactionEngine
 from robloxbot.engines.decision.adapters import build_decision_engine
 from robloxbot.engines.decision.base import DecisionEngine
 from robloxbot.engines.decision.cache import QuickReplyCache
@@ -31,20 +37,11 @@ logger = logging.getLogger(__name__)
 
 
 def load_system_prompt(persona_path: Path | None = None) -> str:
-    """Constrói system prompt enxuto a partir de config/personas/default.yaml."""
+    """Constrói system prompt consistente a partir de .yaml ou Obsidian .md."""
     root = resolve_project_root()
     target = persona_path or (root / "config" / "personas" / "default.yaml")
-    if not target.is_file():
-        return (
-            "Você é um NPC amigável e bem-humorado do Roblox. "
-            "Responda em português do Brasil em 1 a 2 frases curtas, sem markdown nem emojis."
-        )
-    data = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
-    name = data.get("name", "Caderno")
-    role = data.get("role", "NPC amigável do Roblox")
-    rules = data.get("style_rules") or []
-    rules_txt = " ".join(str(r) for r in rules)
-    return f"Você se chama {name}. Papel: {role}. Regras: {rules_txt}".strip()
+    persona = load_persona(target)
+    return compile_system_prompt(persona)
 
 
 def build_provider(name: str, settings: AppSettings) -> LLMProvider:
@@ -75,15 +72,21 @@ class ResponseEngine:
         fallback_provider: LLMProvider | None = None,
         budget_guard: BudgetGuard | None = None,
         system_prompt: str | None = None,
+        persona: PersonaProfile | None = None,
+        reaction_engine: ReactionEngine | None = None,
         decision_engine: DecisionEngine | None = None,
         quick_reply_cache: QuickReplyCache | None = None,
         enable_fast_path: bool | None = None,
     ) -> None:
         self.settings = settings
         root = resolve_project_root()
+        self.persona_path: Path | None = root / settings.app.persona_file
+        self.persona: PersonaProfile = persona or load_persona(self.persona_path)
+        self.reaction_engine: ReactionEngine = reaction_engine or ReactionEngine(self.persona)
         self.provider: LLMProvider = provider or build_provider(
             settings.response.provider, settings
         )
+        self._apply_persona_to_provider()
         self.fallback_provider: LLMProvider = fallback_provider or LocalStubLLMProvider()
         self.budget_guard = budget_guard or BudgetGuard(
             settings.budget,
@@ -91,7 +94,8 @@ class ResponseEngine:
             log_path=root / settings.budget.usage_log_file,
         )
         self.memory = ShortTermMemory(max_turns=settings.response.short_memory_turns)
-        self.system_prompt = system_prompt or load_system_prompt(root / settings.app.persona_file)
+        self._custom_system_prompt = system_prompt
+        self.system_prompt = system_prompt or compile_system_prompt(self.persona)
         if decision_engine is not None:
             self.decision_engine: DecisionEngine = decision_engine
         else:
@@ -102,15 +106,42 @@ class ResponseEngine:
                     cache_confidence_threshold=settings.decision.cache_confidence_threshold
                 )
         self.quick_reply_cache = quick_reply_cache or QuickReplyCache(
-            persona_path=root / settings.app.persona_file,
+            persona=self.persona,
             max_entries=settings.decision.max_cache_entries,
         )
         self.enable_fast_path = (
             settings.decision.fast_path_enabled if enable_fast_path is None else enable_fast_path
         )
 
+    def _apply_persona_to_provider(self) -> None:
+        if hasattr(self.provider, "temperature"):
+            self.provider.temperature = self.persona.temperature
+
     def set_provider(self, provider_name: str) -> None:
         self.provider = build_provider(provider_name, self.settings)
+        self._apply_persona_to_provider()
+
+    def set_persona(
+        self,
+        persona: PersonaProfile | Path,
+        *,
+        clear_memory: bool = True,
+    ) -> PersonaProfile:
+        """Troca a persona em tempo real sem vazamento de cache/memória."""
+        if isinstance(persona, Path):
+            self.persona_path = persona
+            profile = load_persona(persona)
+        else:
+            profile = persona
+        self.persona = profile
+        self._custom_system_prompt = None
+        self.system_prompt = compile_system_prompt(profile)
+        self.reaction_engine.set_persona(profile)
+        self.quick_reply_cache.set_persona(profile)
+        self._apply_persona_to_provider()
+        if clear_memory:
+            self.memory.clear()
+        return profile
 
     def respond_stream(
         self,
@@ -126,6 +157,7 @@ class ResponseEngine:
 
         # System 1 (CPU, < 1 ms): classifica antes de chamar qualquer rede/LLM.
         dec_res = self.decision_engine.classify(cleaned, input_id=new_id("in"))
+        react_state = self.reaction_engine.update(dec_res)
         if on_decision:
             on_decision(dec_res)
 
@@ -151,6 +183,8 @@ class ResponseEngine:
                     route="ignore",
                     cache_hit=False,
                     decision_ms=round(dec_res.latency_ms, 4),
+                    persona_id=self.persona.id,
+                    reaction_state=react_state,
                 )
 
             hit = self.quick_reply_cache.lookup_quick_reply(
@@ -185,8 +219,16 @@ class ResponseEngine:
                     route="cache",
                     cache_hit=True,
                     decision_ms=round(dec_res.latency_ms, 4),
+                    persona_id=self.persona.id,
+                    reaction_state=react_state,
                 )
 
+        active_prompt = self._custom_system_prompt or compile_system_prompt(
+            self.persona,
+            mood=react_state.mood,
+            mood_hint=self.reaction_engine.hint_for_prompt(),
+        )
+        self.system_prompt = active_prompt
         self.memory.add("user", cleaned)
         messages = self.memory.messages()
 
@@ -218,12 +260,15 @@ class ResponseEngine:
             t_out = 0
             for ev in prov.stream(messages, system_prompt=self.system_prompt):
                 if ev.delta_text:
+                    clean_delta = sanitize_stream_chunk(ev.delta_text)
+                    if not clean_delta:
+                        continue
                     if ttft_ms is None:
                         ttft_ms = (time.perf_counter() - t0) * 1000.0
-                    chunks.append(ev.delta_text)
+                    chunks.append(clean_delta)
                     if on_delta:
-                        on_delta(ev.delta_text)
-                    for sent in sbuf.push(ev.delta_text):
+                        on_delta(clean_delta)
+                    for sent in sbuf.push(clean_delta):
                         sentences.append(sent)
                         if on_sentence:
                             on_sentence(sent)
@@ -255,12 +300,14 @@ class ResponseEngine:
             if on_sentence:
                 on_sentence(tail)
 
-        full_text = "".join(chunks).strip()
+        raw_text = "".join(chunks).strip()
+        guard_report = validate_and_sanitize_reply(raw_text, self.persona)
+        full_text = guard_report.text
         total_ms = (time.perf_counter() - t0) * 1000.0
         final_ttft = ttft_ms if ttft_ms is not None else total_ms
 
         self.memory.add("assistant", full_text)
-        if self.enable_fast_path and not used_fallback and full_text:
+        if self.enable_fast_path and not used_fallback and guard_report.ok:
             self.quick_reply_cache.remember(cleaned, full_text, dec_res)
         self.budget_guard.record_usage(
             provider=selected.provider_name,
@@ -289,6 +336,9 @@ class ResponseEngine:
             route="llm",
             cache_hit=False,
             decision_ms=round(dec_res.latency_ms, 4),
+            persona_id=self.persona.id,
+            reaction_state=react_state,
+            guardrail_violations=guard_report.violations,
         )
 
 
@@ -308,5 +358,10 @@ def serialize_result(res: ResponseResult) -> dict[str, Any]:
         "route": res.route,
         "cache_hit": res.cache_hit,
         "decision_ms": res.decision_ms,
+        "persona_id": res.persona_id,
+        "guardrail_violations": res.guardrail_violations,
+        "reaction_state": (
+            res.reaction_state.model_dump(mode="json") if res.reaction_state else None
+        ),
         "decision": res.decision.model_dump(mode="json") if res.decision else None,
     }

@@ -46,12 +46,14 @@ class OpenAICompatLLMProvider:
         timeout_sec: float = 45.0,
         enabled: bool = True,
         keep_alive: int | str = -1,
+        temperature: float = 0.35,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model_name = model_name
         self.timeout_sec = timeout_sec
         self.enabled = enabled
         self.keep_alive = keep_alive
+        self.temperature = temperature
         self._client: httpx.Client | None = None
 
     def _get_client(self) -> httpx.Client:
@@ -111,7 +113,7 @@ class OpenAICompatLLMProvider:
         payload = {
             "model": self.model_name,
             "stream": True,
-            "temperature": 0.7,
+            "temperature": self.temperature,
             "max_tokens": 80,
             "keep_alive": self.keep_alive,
             "messages": [

@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from robloxbot.core.contracts import DecisionResult
+from robloxbot.core.contracts import DecisionResult, ReactionState
 
 Role = Literal["user", "assistant"]
 
@@ -54,6 +54,9 @@ class ResponseResult:
     route: str = "llm"
     cache_hit: bool = False
     decision_ms: float = 0.0
+    persona_id: str = ""
+    reaction_state: ReactionState | None = None
+    guardrail_violations: list[str] = field(default_factory=list)
 
 
 class LLMProvider(Protocol):

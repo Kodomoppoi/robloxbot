@@ -19,6 +19,7 @@ class AppInfo(_Base):
     name: str = "Roblox Autonomous Bot"
     language: str = "pt-BR"
     persona_file: str = "config/personas/default.yaml"
+    obsidian_personas_dir: str = ""
     log_dir: str = "logs"
 
 
@@ -172,6 +173,10 @@ def load_settings(
         env_host = _get_env("BRIDGE_HOST")
         if env_host:
             settings.bridge.host = env_host
+
+        env_obs = _get_env("OBSIDIAN_PERSONAS_DIR")
+        if env_obs:
+            settings.app.obsidian_personas_dir = env_obs
 
         env_port = _get_env("BRIDGE_PORT")
         if env_port:

@@ -8,7 +8,7 @@ import queue
 import threading
 import tkinter as tk
 import webbrowser
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tkinter import messagebox, scrolledtext, ttk
 from typing import Any
@@ -16,7 +16,14 @@ from typing import Any
 from robloxbot import __version__
 from robloxbot.core.benchmark import run_full_benchmark, save_report
 from robloxbot.core.config import load_settings, resolve_project_root
+from robloxbot.core.contracts import DecisionResult
 from robloxbot.core.diagnostics import collect_diagnostics
+from robloxbot.engines.behavior.persona import (
+    PersonaEntry,
+    export_persona_to_markdown,
+    list_available_personas,
+    validate_and_sanitize_reply,
+)
 from robloxbot.engines.decision.adapters import build_decision_engine
 from robloxbot.engines.decision.benchmark import (
     run_decision_benchmark,
@@ -89,6 +96,12 @@ class RobloxBotTesterApp:
         self._output_devices: list[AudioDeviceInfo] = []
         self._last_wav: Path | None = None
         self._last_diag: dict[str, Any] | None = None
+        self._persona_entries: list[PersonaEntry] = []
+        self._obs_personas_dir: Path | None = (
+            Path(self.settings.app.obsidian_personas_dir.strip())
+            if self.settings.app.obsidian_personas_dir.strip()
+            else None
+        )
 
         self._configure_styles()
         self._build_layout()
@@ -254,15 +267,18 @@ class RobloxBotTesterApp:
 
         self.chat_tab = ttk.Frame(self.notebook, padding=6)
         self.decision_tab = ttk.Frame(self.notebook, padding=6)
+        self.behavior_tab = ttk.Frame(self.notebook, padding=6)
         self.voice_tab = ttk.Frame(self.notebook, padding=6)
         self.diag_tab = ttk.Frame(self.notebook, padding=6)
         self.notebook.add(self.chat_tab, text="Conversa Dinâmica (Fase 3)")
         self.notebook.add(self.decision_tab, text="Decisão Rápida (Fase 4)")
+        self.notebook.add(self.behavior_tab, text="Personalidade (Fase 5)")
         self.notebook.add(self.voice_tab, text="Voz Local (Fase 2)")
         self.notebook.add(self.diag_tab, text="Diagnóstico & Segurança (Fase 1)")
 
         self._build_chat_tab()
         self._build_decision_tab()
+        self._build_behavior_tab()
         self._build_voice_tab()
         self._build_diag_tab()
 
@@ -564,13 +580,22 @@ class RobloxBotTesterApp:
                 self._events.put(
                     (
                         "chat_metrics",
-                        f"Métricas [{res.provider}/{res.model} | rota={res.route}]: "
+                        f"Métricas [{self._response.persona.name} | {res.provider}/{res.model} "
+                        f"| rota={res.route}]: "
                         f"STT={stt_ms:.0f} ms | Dec={res.decision_ms:.2f} ms | "
                         f"TTFT={res.ttft_ms:.0f} ms | TTS TTFA={ttfa_str} | "
                         f"Total={res.latency_ms:.0f} ms | tok={res.tokens_in}->{res.tokens_out} | "
                         f"${res.estimated_usd:.4f}",
                     )
                 )
+                if res.guardrail_violations:
+                    self._events.put(
+                        (
+                            "chat_line",
+                            f"  ↳ guardrail corrigiu: {', '.join(res.guardrail_violations)}\n",
+                        )
+                    )
+                self._events.put(("behavior_refresh", None))
                 self._events.put(
                     (
                         "chat_turns",
@@ -745,6 +770,257 @@ class RobloxBotTesterApp:
         self._response.quick_reply_cache.clear_dynamic()
         self.dec_box.insert("end", f"[cache] {count} entrada(s) dinâmica(s) limpa(s).\n")
         self.dec_box.see("end")
+
+    def _build_behavior_tab(self) -> None:
+        p_card = ttk.Frame(self.behavior_tab, style="Card.TFrame", padding=12)
+        p_card.pack(fill="x", pady=(4, 8))
+        ttk.Label(
+            p_card,
+            text="Persona Consistente (YAML do Repo ou Notas .md do Obsidian)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+
+        row = ttk.Frame(p_card, style="Card.TFrame")
+        row.pack(fill="x", pady=(8, 6))
+        ttk.Label(row, text="Persona:", style="Card.TLabel").pack(side="left")
+        self.persona_var = tk.StringVar()
+        self.persona_combo = ttk.Combobox(
+            row, textvariable=self.persona_var, state="readonly", width=36
+        )
+        self.persona_combo.pack(side="left", padx=(6, 8), fill="x", expand=True)
+        ttk.Button(
+            row, text="Aplicar Persona", style="Primary.TButton", command=self._apply_persona
+        ).pack(side="left", padx=(0, 6))
+        ttk.Button(
+            row, text="Recarregar", style="Soft.TButton", command=self._refresh_personas
+        ).pack(side="left")
+
+        btn_row = ttk.Frame(p_card, style="Card.TFrame")
+        btn_row.pack(fill="x", pady=(2, 4))
+        ttk.Button(
+            btn_row,
+            text="Abrir Arquivo da Persona",
+            style="Soft.TButton",
+            command=self._open_selected_persona_file,
+        ).pack(side="left")
+        ttk.Button(
+            btn_row,
+            text="Abrir Pasta Obsidian",
+            style="Soft.TButton",
+            command=self._open_obsidian_folder,
+        ).pack(side="left", padx=(6, 0))
+        ttk.Button(
+            btn_row,
+            text="Copiar para Obsidian (.md)",
+            style="Soft.TButton",
+            command=self._export_persona_to_obsidian,
+        ).pack(side="left", padx=(6, 0))
+
+        self.persona_info_var = tk.StringVar(value="")
+        ttk.Label(p_card, textvariable=self.persona_info_var, style="Muted.TLabel").pack(
+            anchor="w", pady=(4, 0)
+        )
+
+        # Estado emocional (consistência de tom em texto, sem gestos/rigs complexos)
+        r_card = ttk.Frame(self.behavior_tab, style="Card.TFrame", padding=12)
+        r_card.pack(fill="x", pady=(0, 8))
+        ttk.Label(
+            r_card,
+            text="Estado Emocional & Cooldown (tom em texto — NPC no máximo anda)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+        self.react_state_var = tk.StringVar(value="Humor: idle | Intensidade: 0.00 | Cooldown: 0s")
+        ttk.Label(
+            r_card,
+            textvariable=self.react_state_var,
+            style="Card.TLabel",
+            font=("Consolas", 10, "bold"),
+        ).pack(anchor="w", pady=(6, 6))
+
+        trig_row = ttk.Frame(r_card, style="Card.TFrame")
+        trig_row.pack(fill="x")
+        for label, mood, intent in [
+            ("Elogio (happy)", "happy", "compliment"),
+            ("Provocação (annoyed)", "annoyed", "insult_tease"),
+            ("Susto (surprised)", "surprised", "surprise_react"),
+            ("Pergunta (thinking)", "thinking", "question_open"),
+        ]:
+            ttk.Button(
+                trig_row,
+                text=label,
+                style="Soft.TButton",
+                command=lambda m=mood, i=intent: self._trigger_mood(m, i),
+            ).pack(side="left", padx=(0, 6))
+        ttk.Button(
+            trig_row,
+            text="Avançar +20s (Decay)",
+            style="Soft.TButton",
+            command=self._simulate_decay,
+        ).pack(side="right")
+
+        # Guardrail de consistência pré-TTS
+        g_card = ttk.Frame(self.behavior_tab, style="Card.TFrame", padding=12)
+        g_card.pack(fill="both", expand=True)
+        ttk.Label(
+            g_card,
+            text="Testador do Guardrail de Consistência (pré-TTS / anti-quebra)",
+            style="Section.TLabel",
+        ).pack(anchor="w")
+        g_in = ttk.Frame(g_card, style="Card.TFrame")
+        g_in.pack(fill="x", pady=(6, 6))
+        self.guard_input_var = tk.StringVar(
+            value="**Como uma IA**, acho ótimo! Veja [link](https://x.com) 😄"
+        )
+        ttk.Entry(g_in, textvariable=self.guard_input_var, font=("Segoe UI", 9)).pack(
+            side="left", fill="x", expand=True, padx=(0, 8)
+        )
+        ttk.Button(
+            g_in,
+            text="Validar / Corrigir",
+            style="Primary.TButton",
+            command=self._test_guardrail,
+        ).pack(side="left")
+
+        self.behavior_box = scrolledtext.ScrolledText(
+            g_card,
+            height=8,
+            bg="#231912",
+            fg="#f0e4d4",
+            font=("Consolas", 9),
+            relief="flat",
+            wrap="word",
+        )
+        self.behavior_box.pack(fill="both", expand=True)
+
+        self._refresh_personas()
+        self._refresh_behavior_state()
+
+    def _refresh_personas(self) -> None:
+        repo_dir = self.project_root / "config" / "personas"
+        self._persona_entries = list_available_personas(repo_dir, self._obs_personas_dir)
+        labels = [e.label for e in self._persona_entries]
+        self.persona_combo["values"] = labels
+        if labels:
+            current_id = self._response.persona.id
+            match_idx = next(
+                (i for i, e in enumerate(self._persona_entries) if e.id == current_id),
+                0,
+            )
+            self.persona_combo.current(match_idx)
+        p = self._response.persona
+        obs_txt = (
+            str(self._obs_personas_dir) if self._obs_personas_dir else "não configurado (.env)"
+        )
+        self.persona_info_var.set(
+            f"Ativa: {p.name} ({p.id}) | temp={p.temperature} | max={p.max_sentences} frases / "
+            f"{p.max_chars} chars | exemplos={len(p.examples)} | "
+            f"proibidas={len(p.forbidden_phrases)} | Obsidian: {obs_txt}"
+        )
+
+    def _selected_persona_entry(self) -> PersonaEntry | None:
+        idx = self.persona_combo.current()
+        if 0 <= idx < len(self._persona_entries):
+            return self._persona_entries[idx]
+        return None
+
+    def _apply_persona(self) -> None:
+        entry = self._selected_persona_entry()
+        if entry is None:
+            return
+        try:
+            profile = self._response.set_persona(entry.path, clear_memory=True)
+            self._refresh_personas()
+            self._refresh_behavior_state()
+            self.behavior_box.insert(
+                "end",
+                f"[persona] Aplicada: {profile.name} ({entry.source}) | "
+                f"temp={profile.temperature} | exemplos={len(profile.examples)} | "
+                "cache dinâmico e memória curta limpos.\n",
+            )
+            self.behavior_box.see("end")
+            self.chat_box.insert(
+                "end", f"[sistema] Persona alterada para: {profile.name} ({entry.source})\n"
+            )
+            self.chat_box.see("end")
+        except Exception as exc:
+            messagebox.showerror("Erro ao carregar persona", str(exc))
+
+    def _open_selected_persona_file(self) -> None:
+        entry = self._selected_persona_entry()
+        target = entry.path if entry else self._response.persona_path
+        if target and target.is_file():
+            webbrowser.open(target.as_uri())
+
+    def _open_obsidian_folder(self) -> None:
+        if self._obs_personas_dir and self._obs_personas_dir.is_dir():
+            webbrowser.open(self._obs_personas_dir.as_uri())
+        else:
+            messagebox.showinfo(
+                "Obsidian",
+                "Defina OBSIDIAN_PERSONAS_DIR no .env apontando para a pasta de personas do cofre.",
+            )
+
+    def _export_persona_to_obsidian(self) -> None:
+        if not self._obs_personas_dir:
+            messagebox.showinfo("Obsidian", "Defina OBSIDIAN_PERSONAS_DIR no .env primeiro.")
+            return
+        self._obs_personas_dir.mkdir(parents=True, exist_ok=True)
+        p = self._response.persona
+        out = self._obs_personas_dir / f"{p.name}.md"
+        if out.exists():
+            out = self._obs_personas_dir / f"{p.name}_copia.md"
+        out.write_text(export_persona_to_markdown(p), encoding="utf-8")
+        self._refresh_personas()
+        self.behavior_box.insert("end", f"[obsidian] Exportado: {out}\n")
+        self.behavior_box.see("end")
+
+    def _refresh_behavior_state(self) -> None:
+        st = self._response.reaction_engine.state
+        cd = self._response.reaction_engine.cooldown_remaining_sec()
+        self.react_state_var.set(
+            f"Humor: {st.mood} | Intensidade: {st.intensity:.2f} | Cooldown: {cd:.1f}s"
+        )
+
+    def _trigger_mood(self, mood: str, intent: str) -> None:
+        dec = DecisionResult(
+            input_id="gui_sim",
+            engine="manual",
+            intent=intent,
+            emotion=mood,  # type: ignore[arg-type]
+            route="cache",
+            confidence=0.92,
+        )
+        prev = self._response.reaction_engine.state.mood
+        st = self._response.reaction_engine.update(dec)
+        self._refresh_behavior_state()
+        note = "bloqueado por cooldown" if st.mood == prev and mood != prev else "aplicado"
+        self.behavior_box.insert("end", f"[humor] {prev} -> {st.mood} ({intent}, {note})\n")
+        self.behavior_box.see("end")
+
+    def _simulate_decay(self) -> None:
+        re_eng = self._response.reaction_engine
+        re_eng._state = re_eng._state.model_copy(
+            update={
+                "changed_at": datetime.now(UTC) - timedelta(seconds=re_eng.decay_after_sec + 1),
+                "cooldown_until": None,
+            }
+        )
+        self._refresh_behavior_state()
+        self.behavior_box.insert(
+            "end", f"[decay] Tempo avançado -> humor: {re_eng.state.mood}\n"
+        )
+        self.behavior_box.see("end")
+
+    def _test_guardrail(self) -> None:
+        raw = self.guard_input_var.get()
+        rep = validate_and_sanitize_reply(raw, self._response.persona)
+        self.behavior_box.insert(
+            "end",
+            f"[guardrail ok={rep.ok} reparado={rep.repaired}] violações={rep.violations}\n"
+            f"  ANTES:  {raw}\n"
+            f"  DEPOIS: {rep.text}\n\n",
+        )
+        self.behavior_box.see("end")
 
     def _build_voice_tab(self) -> None:
         # Card 1: Push-to-Talk (microfone real)
@@ -1329,6 +1605,8 @@ class RobloxBotTesterApp:
                 self.chat_metrics_var.set(str(payload))
             elif kind == "chat_turns":
                 self.chat_turns_var.set(str(payload))
+            elif kind == "behavior_refresh":
+                self._refresh_behavior_state()
             elif kind == "chat_run":
                 txt, stt_ms = payload
                 self._run_chat_pipeline(txt, stt_ms=stt_ms)
@@ -1363,7 +1641,7 @@ def main(argv: list[str] | None = None) -> int:
     app = RobloxBotTesterApp(root, autoload_devices=not args.smoke_test)
     if args.smoke_test:
         root.update_idletasks()
-        assert app.notebook.index("end") == 4
+        assert app.notebook.index("end") == 5
         root.destroy()
         print("GUI_SMOKE_OK")
         return 0

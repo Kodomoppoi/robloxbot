@@ -7,6 +7,7 @@ app:
   name: "Roblox Autonomous Bot"
   language: "pt-BR"
   persona_file: "config/personas/default.yaml"
+  obsidian_personas_dir: "" # opcional: ex. E:\Obsidian\ROBLOXBOT\personas (via .env)
   log_dir: "logs"
 
 voice:
