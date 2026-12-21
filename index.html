@@ -595,7 +595,7 @@
       "language": "pt-BR",
       "updatedAt": "2026-12-20",
       "currentPhase": 3,
-      "currentTag": "v0.3.1-audio-fix",
+      "currentTag": "v0.3.2-colab-live",
       "repoUrl": "https://github.com/Kodomoppoi/robloxbot",
       "repoVisibility": "public",
       "extraCostUsd": 0.0,
@@ -884,6 +884,14 @@
         "result": "Concluído",
         "summary": "Diagnóstico real do relato 'TTS não funciona': (1) gui_chat_ptt.wav veio mudo (peak=1, rms=0.5) porque a GUI forçava WO Mic em vez do padrão do Windows (Micstream); (2) não havia seletor de Saída (HDMI vs Realtek); (3) TTS bloqueava a thread do LLM inflando latency_ms para 5102 ms. Corrigido com barra global Mic/Saída, detector peak<50 e fila assíncrona TTS.",
         "metrics": "pytest: 37/37 (1.92s) | ruff: 0 | E2E real: STT=418ms (cuda), LLM_pure=0.07ms, TTFA=[111ms, 65ms], TTS_ERRS=[]"
+      },
+      {
+        "date": "2026-12-20",
+        "phase": "Fase 3.2",
+        "tag": "v0.3.2-colab-live",
+        "result": "Concluído",
+        "summary": "Colab Pro Tesla T4 (15360 MiB) conectado ao vivo com llama3.2:3b Q4_K_M (2.72 GB na VRAM da T4, 0 bytes LLM no PC). Correções reais: (1) zstd ausente no Colab; (2) 403 Forbidden do Ollama -> --http-host-header=localhost:11434 no cloudflared; (3) OLLAMA_FLASH_ATTENTION=0 + warmup keep_alive=-1 (cold-load caiu de 82s para 44s); (4) nome de modelo llama3.2:3b; (5) GUI pré-seleciona Colab automaticamente quando ativo no .env.",
+        "metrics": "TTFT Colab T4 (3 turnos): 325/316/293 ms | Total: 817/742/746 ms | E2E estimado (STT+TTFT+TTFA): ~504–554 ms | Custo extra: $0,00"
       }
     ],
     "decisionBenchmarkTemplate": [
